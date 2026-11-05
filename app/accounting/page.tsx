@@ -4,7 +4,8 @@ import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { 
   DollarSign, TrendingUp, PieChart, BarChart3, PlusCircle, 
-  Trash2, Wallet, Layers, Receipt, ArrowDownCircle, Search, Calendar
+  Trash2, Wallet, Receipt, ArrowDownCircle, Search, Calendar,
+  UploadCloud, Image as ImageIcon, X, ExternalLink
 } from 'lucide-react'
 
 const CHART_COLORS = [
@@ -28,10 +29,9 @@ export default function AccountingPage() {
   const [expenses, setExpenses] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Bộ lọc biểu đồ cột doanh thu: Ngày | Tuần | Tháng | Quý | Năm
   const [chartView, setChartView] = useState<'day' | 'week' | 'month' | 'quarter' | 'year'>('month')
 
-  // Form book chi phí
+  // Form book chi phí kèm Upload Hóa Đơn
   const [expenseForm, setExpenseForm] = useState({
     danh_muc: EXPENSE_CATEGORIES[0],
     so_tien: '',
@@ -39,6 +39,11 @@ export default function AccountingPage() {
     nguoi_chi: '',
     ghi_chu: ''
   })
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [receiptPreview, setReceiptPreview] = useState<string>('')
+  const [uploadingReceipt, setUploadingReceipt] = useState(false)
+  const [viewingImage, setViewingImage] = useState<string | null>(null)
+
   const [expenseSearch, setExpenseSearch] = useState('')
 
   useEffect(() => {
@@ -61,7 +66,6 @@ export default function AccountingPage() {
     setLoading(false)
   }
 
-  // 1. TỔNG HỢP TÀI CHÍNH TOÀN DIỆN (REVENUE - COGS - OPEX = NET PROFIT)
   const financialSummary = useMemo(() => {
     let totalRevenue = 0
     let totalCOGS = 0
@@ -85,7 +89,6 @@ export default function AccountingPage() {
     return { totalRevenue, totalCOGS, grossProfit, totalExpenses, netProfit, netMargin, totalDeposit }
   }, [sales, expenses])
 
-  // 2. BIỂU ĐỒ DOANH THU THEO CHU KỲ (NGÀY, TUẦN, THÁNG, QUÝ, NĂM)
   const timelineData = useMemo(() => {
     const map: { [key: string]: { label: string; revenue: number; orderCount: number; timestamp: number } } = {}
 
@@ -122,15 +125,13 @@ export default function AccountingPage() {
       map[key].orderCount += 1
     })
 
-    const sorted = Object.values(map).sort((a, b) => a.timestamp - b.timestamp)
-    return sorted.slice(-12)
+    return Object.values(map).sort((a, b) => a.timestamp - b.timestamp).slice(-12)
   }, [sales, chartView])
 
   const maxRevenue = useMemo(() => {
     return Math.max(...timelineData.map(d => d.revenue), 1)
   }, [timelineData])
 
-  // 3. BREAKDOWN DOANH THU THEO SẢN PHẨM (DONUT CHART)
   const productBreakdown = useMemo(() => {
     const productMap: { [key: string]: { name: string; revenue: number; quantity: number } } = {}
     let grandTotal = 0
@@ -140,9 +141,7 @@ export default function AccountingPage() {
       const rev = Number(s.tong_tien) || 0
       const qty = Number(s.so_luong_ban) || 0
 
-      if (!productMap[name]) {
-        productMap[name] = { name, revenue: 0, quantity: 0 }
-      }
+      if (!productMap[name]) productMap[name] = { name, revenue: 0, quantity: 0 }
       productMap[name].revenue += rev
       productMap[name].quantity += qty
       grandTotal += rev
@@ -175,11 +174,36 @@ export default function AccountingPage() {
     })
   }, [sales])
 
-  // 4. XỬ LÝ BOOK CHI PHÍ MỚI
+  const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return
+    const file = e.target.files[0]
+    setReceiptFile(file)
+    setReceiptPreview(URL.createObjectURL(file))
+  }
+
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!expenseForm.so_tien || Number(expenseForm.so_tien) <= 0) {
       return alert('Vui lòng nhập số tiền chi hợp lệ!')
+    }
+
+    setUploadingReceipt(true)
+    let receiptUrl = ''
+
+    if (receiptFile) {
+      const fileExt = receiptFile.name.split('.').pop()
+      const fileName = `expense-${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
+      
+      const { error: uploadError } = await supabase.storage
+        .from('expense_receipts')
+        .upload(fileName, receiptFile)
+
+      if (uploadError) {
+        alert('Cảnh báo: Không thể tải ảnh hóa đơn (' + uploadError.message + '). Hệ thống vẫn sẽ lưu phiếu chi.')
+      } else {
+        const { data: publicData } = supabase.storage.from('expense_receipts').getPublicUrl(fileName)
+        receiptUrl = publicData.publicUrl
+      }
     }
 
     const { error } = await supabase.from('expenses').insert([{
@@ -187,11 +211,14 @@ export default function AccountingPage() {
       so_tien: Number(expenseForm.so_tien),
       ngay_chi: new Date(expenseForm.ngay_chi).toISOString(),
       nguoi_chi: expenseForm.nguoi_chi || 'Quản lý',
-      ghi_chu: expenseForm.ghi_chu
+      ghi_chu: expenseForm.ghi_chu,
+      hinh_anh_hoa_don: receiptUrl || null
     }])
 
+    setUploadingReceipt(false)
+
     if (!error) {
-      alert('Đã book chi phí thành công!')
+      alert('Đã ghi nhận chi phí thành công!')
       setExpenseForm({
         danh_muc: EXPENSE_CATEGORIES[0],
         so_tien: '',
@@ -199,24 +226,20 @@ export default function AccountingPage() {
         nguoi_chi: '',
         ghi_chu: ''
       })
+      setReceiptFile(null)
+      setReceiptPreview('')
       fetchData()
     } else {
       alert('Lỗi book chi phí: ' + error.message)
     }
   }
 
-  // 5. XÓA BẢN GHI CHI PHÍ
   const handleDeleteExpense = async (id: any) => {
     if (!confirm('Bạn có chắc chắn muốn xóa phiếu chi này?')) return
     const { error } = await supabase.from('expenses').delete().eq('id', id)
-    if (!error) {
-      fetchData()
-    } else {
-      alert('Lỗi xóa chi phí: ' + error.message)
-    }
+    if (!error) fetchData()
   }
 
-  // Lọc danh sách chi phí
   const filteredExpenses = expenses.filter(exp => 
     exp.danh_muc.toLowerCase().includes(expenseSearch.toLowerCase()) ||
     (exp.ghi_chu && exp.ghi_chu.toLowerCase().includes(expenseSearch.toLowerCase())) ||
@@ -224,9 +247,21 @@ export default function AccountingPage() {
   )
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8">
-      
-      {/* HEADER TÀI CHÍNH */}
+    <div className="p-8 max-w-7xl mx-auto space-y-8 relative">
+      {viewingImage && (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm" onClick={() => setViewingImage(null)}>
+          <div className="relative max-w-2xl w-full flex flex-col items-center">
+            <button className="absolute -top-10 right-0 text-white hover:text-red-400" onClick={() => setViewingImage(null)}>
+              <X size={32} />
+            </button>
+            <img src={viewingImage} alt="Hóa đơn chứng từ" className="max-h-[85vh] object-contain rounded-xl shadow-2xl bg-white p-2" />
+            <a href={viewingImage} target="_blank" rel="noreferrer" className="mt-3 text-white text-xs underline flex items-center gap-1">
+              Mở ảnh gốc trong tab mới <ExternalLink size={14} />
+            </a>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-indigo-600 text-white rounded-xl shadow-md">
@@ -234,12 +269,11 @@ export default function AccountingPage() {
           </div>
           <div>
             <h1 className="text-3xl font-extrabold text-gray-900">Báo Cáo Kế Toán & Quản Trị Chi Phí</h1>
-            <p className="text-xs text-gray-500 mt-0.5">Quản lý dòng tiền, ghi nhận chi phí vận hành & lợi nhuận thực tế</p>
+            <p className="text-xs text-gray-500 mt-0.5">Quản lý dòng tiền, ghi nhận chi phí & đối soát hóa đơn chứng từ</p>
           </div>
         </div>
       </div>
 
-      {/* THẺ TỔNG HỢP TÀI CHÍNH (5 THẺ CHUẨN) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white p-4 rounded-xl border shadow-sm space-y-1">
           <span className="text-gray-500 text-[11px] font-bold block">TỔNG DOANH THU</span>
@@ -274,16 +308,13 @@ export default function AccountingPage() {
         </div>
       </div>
 
-      {/* PHẦN 1: BOOK CHI PHÍ & DANH SÁCH PHIẾU CHI */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
-        {/* FORM GHI NHẬN CHI PHÍ MỚI (4 CỘT) */}
         <div className="lg:col-span-4 bg-white p-6 rounded-2xl border shadow-sm space-y-4 h-fit">
           <div className="border-b pb-3 flex items-center justify-between">
             <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
               <Receipt size={20} className="text-red-500" /> Book Chi Phí Vận Hành
             </h2>
-            <span className="text-xs text-gray-400">Tạo phiếu chi</span>
+            <span className="text-xs text-gray-400">Có đính kèm hóa đơn</span>
           </div>
 
           <form onSubmit={handleAddExpense} className="space-y-3.5">
@@ -338,26 +369,48 @@ export default function AccountingPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Ghi chú & Lý do chi tiết</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Ghi chú chi tiết</label>
               <textarea 
                 rows={2}
-                placeholder="VD: Mua 100 túi zip đóng áo, tiền điện tháng 9..."
+                placeholder="VD: Mua 100 túi zip đóng áo, trả tiền ship..."
                 className="w-full border rounded-lg p-2 text-sm"
                 value={expenseForm.ghi_chu}
                 onChange={e => setExpenseForm({ ...expenseForm, ghi_chu: e.target.value })}
               />
             </div>
 
+            <div className="border-2 border-dashed border-red-200 bg-red-50/40 p-3 rounded-xl text-center">
+              <label className="block text-xs font-bold text-red-700 mb-1">Đính kèm ảnh Hóa đơn / Bill chuyển khoản</label>
+              {receiptPreview ? (
+                <div className="relative inline-block my-2">
+                  <img src={receiptPreview} alt="Receipt preview" className="h-24 object-cover rounded border shadow-sm" />
+                  <button 
+                    type="button" 
+                    onClick={() => { setReceiptFile(null); setReceiptPreview('') }}
+                    className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ) : (
+                <div className="my-1 text-gray-400 flex justify-center"><UploadCloud size={28} /></div>
+              )}
+              <input type="file" id="receiptUpload" accept="image/*" onChange={handleReceiptFileChange} className="hidden" />
+              <label htmlFor="receiptUpload" className="cursor-pointer bg-white border border-red-300 text-red-700 hover:bg-red-50 px-3 py-1 rounded text-xs font-medium inline-block">
+                {receiptPreview ? 'Đổi ảnh khác' : 'Chọn ảnh bill / chứng từ...'}
+              </label>
+            </div>
+
             <button 
               type="submit"
-              className="w-full bg-red-600 hover:bg-red-700 text-white font-bold p-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition-all"
+              disabled={uploadingReceipt}
+              className={`w-full text-white font-bold p-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition-all ${uploadingReceipt ? 'bg-gray-400' : 'bg-red-600 hover:bg-red-700'}`}
             >
-              <PlusCircle size={18} /> GHI NHẬN KHOẢN CHI
+              {uploadingReceipt ? 'Đang tải hóa đơn & lưu...' : <><PlusCircle size={18} /> GHI NHẬN KHOẢN CHI</>}
             </button>
           </form>
         </div>
 
-        {/* BẢNG LỊCH SỬ BOOK CHI PHÍ (8 CỘT) */}
         <div className="lg:col-span-8 bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col">
           <div className="p-4 bg-gray-50 border-b flex flex-col sm:flex-row items-center justify-between gap-3">
             <span className="font-bold text-sm text-gray-800 flex items-center gap-2">
@@ -375,11 +428,12 @@ export default function AccountingPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto flex-1 max-h-[340px]">
+          <div className="overflow-x-auto flex-1 max-h-[380px]">
             <table className="w-full text-left text-xs">
               <thead className="bg-gray-100 text-gray-600 border-b sticky top-0">
                 <tr>
                   <th className="p-3">Ngày chi</th>
+                  <th className="p-3">Chứng từ</th>
                   <th className="p-3">Danh mục</th>
                   <th className="p-3">Ghi chú / Người chi</th>
                   <th className="p-3 text-right">Số tiền</th>
@@ -392,6 +446,19 @@ export default function AccountingPage() {
                     <td className="p-3 text-gray-500 whitespace-nowrap">
                       {new Date(exp.ngay_chi).toLocaleDateString('vi-VN')}
                     </td>
+                    <td className="p-3">
+                      {exp.hinh_anh_hoa_don ? (
+                        <button 
+                          onClick={() => setViewingImage(exp.hinh_anh_hoa_don)}
+                          className="flex items-center gap-1 text-[11px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-1 rounded border border-blue-200"
+                          title="Xem hóa đơn chứng từ"
+                        >
+                          <ImageIcon size={14} /> Xem Bill
+                        </button>
+                      ) : (
+                        <span className="text-[10px] text-gray-400 italic">Không có</span>
+                      )}
+                    </td>
                     <td className="p-3 font-semibold text-gray-800">{exp.danh_muc}</td>
                     <td className="p-3 text-gray-600">
                       <div>{exp.ghi_chu || '-'}</div>
@@ -401,32 +468,22 @@ export default function AccountingPage() {
                       -{Number(exp.so_tien).toLocaleString('vi-VN')} đ
                     </td>
                     <td className="p-3 text-center">
-                      <button 
-                        onClick={() => handleDeleteExpense(exp.id)} 
-                        className="text-gray-400 hover:text-red-600 p-1"
-                        title="Xóa phiếu chi"
-                      >
+                      <button onClick={() => handleDeleteExpense(exp.id)} className="text-gray-400 hover:text-red-600 p-1" title="Xóa">
                         <Trash2 size={16} />
                       </button>
                     </td>
                   </tr>
                 ))}
                 {filteredExpenses.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="p-8 text-center text-gray-400">Chưa có khoản chi phí nào được book.</td>
-                  </tr>
+                  <tr><td colSpan={6} className="p-8 text-center text-gray-400">Chưa có khoản chi phí nào được book.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
         </div>
-
       </div>
 
-      {/* PHẦN 2: BIỂU ĐỒ DOANH THU & BREAKDOWN SẢN PHẨM */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
-        {/* BIỂU ĐỒ CỘT DOANH THU (7 PHẦN) */}
         <div className="lg:col-span-7 bg-white p-6 rounded-2xl border shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
             <div>
@@ -437,11 +494,11 @@ export default function AccountingPage() {
             </div>
 
             <div className="flex bg-gray-100 p-1 rounded-xl text-xs font-bold self-start sm:self-auto">
-              <button onClick={() => setChartView('day')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'day' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>Ngày</button>
-              <button onClick={() => setChartView('week')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'week' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>Tuần</button>
-              <button onClick={() => setChartView('month')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'month' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>Tháng</button>
-              <button onClick={() => setChartView('quarter')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'quarter' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>Quý</button>
-              <button onClick={() => setChartView('year')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'year' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>Năm</button>
+              <button onClick={() => setChartView('day')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'day' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600'}`}>Ngày</button>
+              <button onClick={() => setChartView('week')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'week' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600'}`}>Tuần</button>
+              <button onClick={() => setChartView('month')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'month' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600'}`}>Tháng</button>
+              <button onClick={() => setChartView('quarter')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'quarter' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600'}`}>Quý</button>
+              <button onClick={() => setChartView('year')} className={`px-3 py-1.5 rounded-lg transition-all ${chartView === 'year' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-600'}`}>Năm</button>
             </div>
           </div>
 
@@ -474,7 +531,6 @@ export default function AccountingPage() {
           </div>
         </div>
 
-        {/* BIỂU ĐỒ TRÒN SẢN PHẨM (5 PHẦN) */}
         <div className="lg:col-span-5 bg-white p-6 rounded-2xl border shadow-sm space-y-6">
           <div className="border-b pb-4">
             <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -526,7 +582,6 @@ export default function AccountingPage() {
             ))}
           </div>
         </div>
-
       </div>
 
     </div>
