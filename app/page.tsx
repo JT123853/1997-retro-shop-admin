@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { 
   TrendingUp, AlertTriangle, ArrowUpRight, ArrowDownRight, Layers, 
-  X, Calendar, Search, Download, Clock, Zap, CheckCircle2, AlertCircle 
+  X, Calendar, Search, Download, Clock, Zap, CheckCircle2, AlertCircle, ShieldAlert 
 } from 'lucide-react'
 
 export default function DashboardPage() {
@@ -146,22 +146,24 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8 relative">
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-blue-600 text-white rounded-xl shadow-md">
-            <TrendingUp size={28} />
+    <div className="p-8 max-w-7xl mx-auto space-y-8 relative bg-[#F4F6F9] text-[#0B132B] min-h-screen">
+      
+      {/* Header section */}
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-[#FFFFFF] p-6 rounded-2xl border border-[#CBD5E1] shadow-sm">
+        <div className="flex items-center gap-4">
+          <div className="p-3 bg-[#1E3A8A] text-white rounded-2xl shadow-lg shadow-[#1E3A8A]/25 flex items-center justify-center">
+            <TrendingUp size={26} />
           </div>
           <div>
-            <h1 className="text-3xl font-extrabold text-gray-900">Dashboard Quản Trị Chiến Lược</h1>
-            <p className="text-xs text-gray-500 mt-0.5">Phân tích chuỗi cung ứng, hiệu quả vốn & tốc độ quay vòng</p>
+            <h1 className="text-2xl font-black text-[#0B132B] tracking-tight">Dashboard Quản Trị Chiến Lược</h1>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">Phân tích chuỗi cung ứng, hiệu quả vốn & tốc độ quay vòng sản phẩm</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Lọc thời gian */}
           <select 
-            className="border rounded-lg p-2 text-sm bg-white shadow-sm font-medium text-gray-700"
+            className="border border-[#CBD5E1] rounded-xl px-3.5 py-2 text-xs font-bold bg-[#F4F6F9] text-slate-700 shadow-sm focus:outline-none focus:border-[#1E3A8A] transition-all cursor-pointer"
             value={timeRange}
             onChange={(e: any) => setTimeRange(e.target.value)}
           >
@@ -174,17 +176,17 @@ export default function DashboardPage() {
 
           {/* Ô nhập ngày tùy chỉnh */}
           {timeRange === 'custom' && (
-            <div className="flex items-center gap-2 bg-white border p-1 rounded-lg text-xs">
+            <div className="flex items-center gap-2 bg-[#F4F6F9] border border-[#CBD5E1] p-1.5 rounded-xl text-xs">
               <input 
                 type="date" 
-                className="p-1 border rounded"
+                className="p-1 border border-[#CBD5E1] rounded-lg bg-white"
                 value={startDate} 
                 onChange={e => setStartDate(e.target.value)} 
               />
-              <span>-</span>
+              <span className="text-slate-400 font-bold">-</span>
               <input 
                 type="date" 
-                className="p-1 border rounded"
+                className="p-1 border border-[#CBD5E1] rounded-lg bg-white"
                 value={endDate} 
                 onChange={e => setEndDate(e.target.value)} 
               />
@@ -194,96 +196,101 @@ export default function DashboardPage() {
           {/* Xuất file Excel */}
           <button 
             onClick={handleExportExcel}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-bold shadow-sm transition-all"
+            className="flex items-center gap-2 bg-[#1E3A8A] hover:bg-[#1d4ed8] active:scale-[0.99] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md shadow-[#1E3A8A]/20 transition-all"
           >
-            <Download size={16} /> Xuất Excel
+            <Download size={15} /> Xuất Excel
           </button>
 
           {/* Lead time */}
-          <div className="flex items-center gap-2 bg-white border px-3 py-1.5 rounded-lg shadow-sm text-sm">
-            <Clock size={16} className="text-gray-500" />
-            <span className="text-xs text-gray-600">Lead Time:</span>
+          <div className="flex items-center gap-2 bg-[#F4F6F9] border border-[#CBD5E1] px-3.5 py-2 rounded-xl shadow-sm text-xs">
+            <Clock size={15} className="text-slate-400" />
+            <span className="text-slate-600 font-medium">Lead Time:</span>
             <input 
               type="number" 
               min="1" 
-              className="w-12 border rounded text-center text-sm font-bold p-0.5" 
+              className="w-12 border border-[#CBD5E1] rounded-lg text-center text-xs font-bold p-1 bg-white" 
               value={leadTime} 
               onChange={e => setLeadTime(Math.max(1, Number(e.target.value)))} 
             />
-            <span className="text-xs text-gray-500">ngày</span>
+            <span className="text-slate-400">ngày</span>
           </div>
         </div>
       </div>
 
       {/* TOP BÁN CHẠY & ROP */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-6 rounded-2xl shadow-sm border space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
-            <h2 className="font-bold text-gray-900 flex items-center gap-2">
-              <Zap size={20} className="text-emerald-500" /> Top Sản Phẩm (Sales Velocity)
+        
+        {/* Top Sản phẩm */}
+        <div className="bg-[#FFFFFF] p-6 rounded-2xl shadow-sm border border-[#CBD5E1] space-y-4">
+          <div className="flex items-center justify-between border-b border-[#CBD5E1] pb-3">
+            <h2 className="font-bold text-[#0B132B] text-sm flex items-center gap-2">
+              <Zap size={18} className="text-[#2563EB]" /> Top Sản Phẩm (Sales Velocity)
             </h2>
-            <span className="text-xs text-gray-400">Tốc độ tiêu thụ</span>
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tốc độ tiêu thụ</span>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {topProducts.map((p, idx) => (
-              <div key={p.id} className="p-3 bg-gray-50 rounded-xl hover:bg-emerald-50/50 border transition-all">
+              <div key={p.id} className="p-3.5 bg-[#F4F6F9] rounded-xl hover:bg-blue-50/40 border border-[#CBD5E1] transition-all">
                 <div className="flex justify-between items-center mb-1.5">
-                  <span className="font-bold text-gray-800 text-sm">
-                    #{idx + 1} {p.ten_ao} <span className="text-xs text-blue-600 font-semibold bg-blue-50 px-1.5 py-0.5 rounded">Size {p.size}</span>
+                  <span className="font-bold text-[#0B132B] text-xs flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-md bg-[#CBD5E1] text-[#0B132B] font-black flex items-center justify-center text-[10px]">#{idx + 1}</span>
+                    {p.ten_ao} 
+                    <span className="text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-md">Size {p.size}</span>
                   </span>
-                  <span className="font-extrabold text-emerald-600 text-sm">{p.totalSold} áo đã bán</span>
+                  <span className="font-extrabold text-[#2563EB] text-xs bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">{p.totalSold} áo đã bán</span>
                 </div>
-                <div className="flex gap-4 text-xs text-gray-500 border-t pt-1.5">
-                  <span>⏱ TB: <b>{p.daysPerItem > 0 ? p.daysPerItem.toFixed(1) : 0} ngày/áo</b></span>
-                  <span>📦 Tốc độ: <b>{p.velocityDaily.toFixed(2)} áo/ngày</b></span>
+                <div className="flex gap-4 text-[11px] text-slate-500 border-t border-[#CBD5E1] pt-2">
+                  <span>⏱ TB: <b className="text-slate-700">{p.daysPerItem > 0 ? p.daysPerItem.toFixed(1) : 0} ngày/áo</b></span>
+                  <span>📦 Tốc độ: <b className="text-slate-700">{p.velocityDaily.toFixed(2)} áo/ngày</b></span>
                 </div>
               </div>
             ))}
             {topProducts.length === 0 && (
-              <p className="text-center text-gray-400 py-6 text-sm">Chưa có giao dịch bán trong khoảng ngày này.</p>
+              <p className="text-center text-slate-400 py-8 text-xs font-medium">Chưa có giao dịch bán trong khoảng ngày này.</p>
             )}
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
-            <h2 className="font-bold text-gray-900 flex items-center gap-2">
-              <AlertTriangle size={20} className="text-red-500" /> Cảnh Báo Điểm Đặt Hàng (ROP)
+        {/* Cảnh báo ROP */}
+        <div className="bg-[#FFFFFF] p-6 rounded-2xl shadow-sm border border-[#CBD5E1] space-y-4">
+          <div className="flex items-center justify-between border-b border-[#CBD5E1] pb-3">
+            <h2 className="font-bold text-[#0B132B] text-sm flex items-center gap-2">
+              <AlertTriangle size={18} className="text-red-500" /> Cảnh Báo Điểm Đặt Hàng (ROP)
             </h2>
-            <span className="text-xs text-gray-400">Lead time {leadTime} ngày</span>
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Lead time {leadTime} ngày</span>
           </div>
           <div className="overflow-x-auto max-h-[300px]">
             <table className="w-full text-left text-xs">
-              <thead className="text-gray-500 bg-gray-50 border-b">
+              <thead className="text-slate-400 bg-[#F4F6F9] border-b border-[#CBD5E1] uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="p-2.5">Sản phẩm</th>
-                  <th className="p-2.5 text-center">Tồn / ROP</th>
-                  <th className="p-2.5 text-center">Tình trạng</th>
+                  <th className="p-3">Sản phẩm</th>
+                  <th className="p-3 text-center">Tồn / ROP</th>
+                  <th className="p-3 text-center">Tình trạng</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-[#CBD5E1]">
                 {ropAlerts.map(p => (
-                  <tr key={p.id} className="hover:bg-red-50/40">
-                    <td className="p-2.5 font-medium">
-                      <div>{p.ten_ao}</div>
-                      <span className="text-gray-400">Size {p.size}</span>
+                  <tr key={p.id} className="hover:bg-red-50/30 transition-colors">
+                    <td className="p-3 font-medium text-[#0B132B]">
+                      <div className="font-bold">{p.ten_ao}</div>
+                      <span className="text-slate-400 text-[11px]">Size {p.size}</span>
                     </td>
-                    <td className="p-2.5 text-center font-bold">
+                    <td className="p-3 text-center font-bold">
                       <span className="text-red-600">{p.so_luong}</span> / {p.rop}
                     </td>
-                    <td className="p-2.5 text-center">
+                    <td className="p-3 text-center">
                       {p.ropStatus === 'OUT' ? (
-                        <span className="bg-red-100 text-red-800 font-bold px-2 py-0.5 rounded text-[10px]">ĐỨT GÃY</span>
+                        <span className="bg-red-100 text-red-800 font-black px-2 py-0.5 rounded text-[10px] border border-red-200 shadow-sm">ĐỨT GÃY</span>
                       ) : (
-                        <span className="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded text-[10px]">CẦN NHẬP</span>
+                        <span className="bg-amber-100 text-amber-800 font-black px-2 py-0.5 rounded text-[10px] border border-amber-200 shadow-sm">CẦN NHẬP</span>
                       )}
                     </td>
                   </tr>
                 ))}
                 {ropAlerts.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="text-center py-8 text-emerald-600 font-medium">
-                      🎉 Tồn kho đang ở mức an toàn!
+                    <td colSpan={3} className="text-center py-10 text-[#2563EB] font-bold text-xs bg-blue-50/40 rounded-xl">
+                      🎉 Tồn kho toàn hệ thống đang ở mức an toàn!
                     </td>
                   </tr>
                 )}
@@ -294,21 +301,23 @@ export default function DashboardPage() {
       </div>
 
       {/* BẢNG GMROI & STR */}
-      <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
-        <div className="p-5 bg-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#FFFFFF] rounded-2xl shadow-sm border border-[#CBD5E1] overflow-hidden">
+        <div className="p-5 bg-[#0B132B] text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Layers className="text-blue-400" size={24} />
+            <div className="p-2 bg-[#1E3A8A]/50 border border-blue-500/30 rounded-xl text-blue-400">
+              <Layers size={20} />
+            </div>
             <div>
-              <h2 className="text-lg font-bold">Hiệu Quả Vốn & Khả Năng Sinh Lời (GMROI & STR)</h2>
-              <span className="text-xs text-slate-400 italic">💡 Nhấp chuột vào bất kỳ dòng nào để xem đối soát Luồng In - Out</span>
+              <h2 className="text-base font-bold tracking-tight">Hiệu Quả Vốn & Khả Năng Sinh Lời (GMROI & STR)</h2>
+              <span className="text-[11px] text-slate-400 italic">💡 Nhấp chuột vào bất kỳ dòng nào để xem đối soát chi tiết Luồng In - Out</span>
             </div>
           </div>
           <div className="relative w-full md:w-72">
-            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
+            <Search size={15} className="absolute left-3.5 top-3 text-slate-400" />
             <input 
               type="text" 
               placeholder="Tìm tên áo hoặc size..." 
-              className="w-full pl-9 pr-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-400"
+              className="w-full pl-10 pr-3 py-2 bg-[#0B132B] border border-[#1E3A8A] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#2563EB] transition-all font-medium"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
             />
@@ -316,8 +325,8 @@ export default function DashboardPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-gray-50 border-b text-xs text-gray-600">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#F4F6F9] border-b border-[#CBD5E1] text-slate-500 uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="p-4">Sản phẩm / Size</th>
                 <th className="p-4 text-center">Tỷ lệ bán (STR)</th>
@@ -326,41 +335,41 @@ export default function DashboardPage() {
                 <th className="p-4 text-center">Chỉ số GMROI</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-[#CBD5E1]">
               {filteredMetrics.map(item => (
                 <tr 
                   key={item.id} 
                   onClick={() => setSelectedAuditItem(item)}
-                  className="hover:bg-blue-50/70 cursor-pointer transition-colors group"
+                  className="hover:bg-blue-50/50 cursor-pointer transition-colors group"
                 >
                   <td className="p-4">
-                    <div className="font-bold text-gray-900 group-hover:text-blue-600 flex items-center gap-2">
+                    <div className="font-bold text-[#0B132B] group-hover:text-[#2563EB] flex items-center gap-2 text-xs">
                       {item.ten_ao}
-                      <span className="text-[11px] text-blue-500 font-semibold bg-blue-50 px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity">
                         🔍 Đối soát
                       </span>
                     </div>
-                    <div className="text-xs text-gray-500 mt-0.5">
-                      Size: <b className="text-gray-700">{item.size}</b> | Đã bán: <b className="text-orange-600">{item.totalSold} áo</b> | Tồn kho: <b className="text-slate-800">{item.so_luong} áo</b>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      Size: <b className="text-[#0B132B]">{item.size}</b> | Đã bán: <b className="text-[#2563EB]">{item.totalSold} áo</b> | Tồn kho: <b className="text-[#0B132B]">{item.so_luong} áo</b>
                     </div>
                   </td>
                   <td className="p-4 text-center">
-                    <div className="font-bold text-sm text-gray-800">{item.str.toFixed(0)}%</div>
-                    <div className="w-24 bg-gray-200 h-1.5 rounded-full mx-auto mt-1 overflow-hidden">
-                      <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${Math.min(item.str, 100)}%` }}></div>
+                    <div className="font-bold text-[#0B132B]">{item.str.toFixed(0)}%</div>
+                    <div className="w-24 bg-[#F4F6F9] h-1.5 rounded-full mx-auto mt-1.5 overflow-hidden border border-[#CBD5E1]">
+                      <div className="bg-[#2563EB] h-full rounded-full" style={{ width: `${Math.min(item.str, 100)}%` }}></div>
                     </div>
                   </td>
-                  <td className="p-4 text-right font-bold text-emerald-600">
+                  <td className="p-4 text-right font-black text-[#2563EB] text-sm">
                     +{Number(item.grossProfit).toLocaleString('vi-VN')} đ
                   </td>
-                  <td className="p-4 text-right font-medium text-gray-600">
+                  <td className="p-4 text-right font-semibold text-slate-600">
                     {Number(item.holdingValue).toLocaleString('vi-VN')} đ
                   </td>
                   <td className="p-4 text-center">
                     {item.holdingValue === 0 && item.totalSold > 0 ? (
-                      <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded">ĐÃ THU HỒI VỐN</span>
+                      <span className="bg-blue-50 text-[#2563EB] text-[10px] font-black px-2.5 py-1 rounded-lg border border-blue-200 shadow-sm">ĐÃ THU HỒI VỐN</span>
                     ) : (
-                      <span className="font-black text-blue-700">{item.gmroi.toFixed(2)}x</span>
+                      <span className="font-black text-[#1E3A8A] bg-blue-50 border border-blue-200 px-2 py-1 rounded-lg text-xs">{item.gmroi.toFixed(2)}x</span>
                     )}
                   </td>
                 </tr>
@@ -379,95 +388,98 @@ export default function DashboardPage() {
         const isMatched = theoreticalStock === actualStock
 
         return (
-          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 space-y-6 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between border-b pb-4">
+          <div className="fixed inset-0 bg-slate-950/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in">
+            <div className="bg-[#FFFFFF] rounded-3xl shadow-2xl max-w-4xl w-full p-8 space-y-6 max-h-[90vh] overflow-y-auto border border-[#CBD5E1]">
+              <div className="flex items-center justify-between border-b border-[#CBD5E1] pb-4">
                 <div>
-                  <span className="text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-1 rounded">
+                  <span className="text-[10px] font-black bg-blue-50 text-[#2563EB] border border-blue-200 px-3 py-1 rounded-full uppercase tracking-wider">
                     BÁO CÁO ĐỐI SOÁT LUỒNG IN - OUT
                   </span>
-                  <h3 className="text-xl font-bold text-gray-900 mt-1.5">
-                    {selectedAuditItem.ten_ao} (Size: {selectedAuditItem.size})
+                  <h3 className="text-xl font-black text-[#0B132B] mt-2">
+                    {selectedAuditItem.ten_ao} <span className="text-[#2563EB]">(Size: {selectedAuditItem.size})</span>
                   </h3>
                 </div>
-                <button onClick={() => setSelectedAuditItem(null)} className="p-2 hover:bg-gray-100 rounded-full text-gray-400">
-                  <X size={24} />
+                <button onClick={() => setSelectedAuditItem(null)} className="p-2.5 hover:bg-[#F4F6F9] rounded-full text-slate-400 hover:text-slate-700 transition-colors">
+                  <X size={22} />
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 text-center">
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                  <span className="text-xs font-bold text-emerald-800">TỔNG NHẬP VÀO (IN)</span>
-                  <div className="text-2xl font-black text-emerald-700 mt-1">{totalIn} áo</div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-2xl shadow-sm">
+                  <span className="text-[10px] font-bold text-[#1E3A8A] uppercase tracking-wider">TỔNG NHẬP VÀO (IN)</span>
+                  <div className="text-2xl font-black text-[#1E3A8A] mt-1">{totalIn} áo</div>
                 </div>
-                <div className="p-4 bg-orange-50 border border-orange-200 rounded-xl">
-                  <span className="text-xs font-bold text-orange-800">TỔNG XUẤT BÁN (OUT)</span>
-                  <div className="text-2xl font-black text-orange-700 mt-1">{totalOut} áo</div>
+                <div className="p-4 bg-indigo-50/60 border border-indigo-200 rounded-2xl shadow-sm">
+                  <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider">TỔNG XUẤT BÁN (OUT)</span>
+                  <div className="text-2xl font-black text-indigo-700 mt-1">{totalOut} áo</div>
                 </div>
-                <div className={`p-4 border rounded-xl ${isMatched ? 'bg-slate-50 border-slate-200' : 'bg-red-50 border-red-300'}`}>
-                  <span className={`text-xs font-bold ${isMatched ? 'text-slate-800' : 'text-red-800'}`}>TỒN KHO THỰC TẾ</span>
-                  <div className={`text-2xl font-black mt-1 ${isMatched ? 'text-slate-900' : 'text-red-600'}`}>{actualStock} áo</div>
+                <div className={`p-4 border rounded-2xl shadow-sm ${isMatched ? 'bg-[#F4F6F9] border-[#CBD5E1]' : 'bg-red-50/60 border-red-200'}`}>
+                  <span className={`text-[10px] font-bold uppercase tracking-wider ${isMatched ? 'text-slate-600' : 'text-red-800'}`}>TỒN KHO THỰC TẾ</span>
+                  <div className={`text-2xl font-black mt-1 ${isMatched ? 'text-[#0B132B]' : 'text-red-600'}`}>{actualStock} áo</div>
                 </div>
               </div>
 
-              <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${isMatched ? 'bg-green-50 border-green-200 text-green-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+              <div className={`p-4 rounded-2xl border text-xs flex items-center gap-3 ${isMatched ? 'bg-blue-50/80 border-blue-200 text-blue-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
                 {isMatched ? (
                   <>
-                    <CheckCircle2 size={16} className="text-green-600 shrink-0" />
+                    <CheckCircle2 size={18} className="text-[#2563EB] shrink-0" />
                     <span><b>Logic khớp 100%:</b> Nhập ({totalIn}) - Bán ({totalOut}) = Tồn kho ({actualStock} áo).</span>
                   </>
                 ) : (
                   <>
-                    <AlertCircle size={16} className="text-amber-600 shrink-0" />
+                    <AlertCircle size={18} className="text-amber-600 shrink-0" />
                     <span><b>Lệch đối soát:</b> Nhập ({totalIn}) - Bán ({totalOut}) = {theoreticalStock} áo, kho hiện tại có {actualStock} áo. Hãy kiểm tra các lần sửa kho thủ công.</span>
                   </>
                 )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="border rounded-xl p-4 space-y-3 bg-gray-50/50">
-                  <h4 className="font-bold text-sm text-gray-800 flex items-center gap-1.5 border-b pb-2">
-                    <ArrowDownRight size={18} className="text-emerald-600" /> Lịch sử Nhập hàng (Luồng In)
+                <div className="border border-[#CBD5E1] rounded-2xl p-4 space-y-3 bg-[#F4F6F9]">
+                  <h4 className="font-bold text-xs text-[#0B132B] flex items-center gap-2 border-b border-[#CBD5E1] pb-2.5 uppercase tracking-wider">
+                    <ArrowDownRight size={16} className="text-[#2563EB]" /> Lịch sử Nhập hàng (Luồng In)
                   </h4>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
                     {selectedAuditItem.receiptList.map((r: any) => (
-                      <div key={r.id} className="p-3 bg-white border rounded-lg text-xs space-y-1">
+                      <div key={r.id} className="p-3 bg-white border border-[#CBD5E1] rounded-xl text-xs space-y-1 shadow-sm">
                         <div className="flex justify-between font-bold">
-                          <span className="text-emerald-700 text-sm">+{r.so_luong_nhap} áo nhập</span>
-                          <span className="text-gray-500">{new Date(r.created_at).toLocaleDateString('vi-VN')}</span>
+                          <span className="text-[#2563EB] text-xs">+{r.so_luong_nhap} áo nhập</span>
+                          <span className="text-slate-400 text-[11px]">{new Date(r.created_at).toLocaleDateString('vi-VN')}</span>
                         </div>
-                        <div className="text-gray-600">Giá vốn: {Number(r.gia_nhap).toLocaleString('vi-VN')} đ</div>
-                        <div className="text-gray-500 italic">📝 {r.ghi_chu || 'Nhập kho'}</div>
+                        <div className="text-slate-600">Giá vốn: {Number(r.gia_nhap).toLocaleString('vi-VN')} đ</div>
+                        <div className="text-slate-400 italic text-[11px]">📝 {r.ghi_chu || 'Nhập kho'}</div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="border rounded-xl p-4 space-y-3 bg-gray-50/50">
-                  <h4 className="font-bold text-sm text-gray-800 flex items-center gap-1.5 border-b pb-2">
-                    <ArrowUpRight size={18} className="text-orange-600" /> Lịch sử Bán hàng (Luồng Out)
+                <div className="border border-[#CBD5E1] rounded-2xl p-4 space-y-3 bg-[#F4F6F9]">
+                  <h4 className="font-bold text-xs text-[#0B132B] flex items-center gap-2 border-b border-[#CBD5E1] pb-2.5 uppercase tracking-wider">
+                    <ArrowUpRight size={16} className="text-indigo-600" /> Lịch sử Bán hàng (Luồng Out)
                   </h4>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
                     {selectedAuditItem.salesList.map((s: any) => (
-                      <div key={s.id} className="p-3 bg-white border rounded-lg text-xs space-y-1">
+                      <div key={s.id} className="p-3 bg-white border border-[#CBD5E1] rounded-xl text-xs space-y-1 shadow-sm">
                         <div className="flex justify-between font-bold">
-                          <span className="text-blue-600">{s.ma_don_hang}</span>
-                          <span className="text-orange-600 font-extrabold text-sm">x{s.so_luong_ban} áo</span>
+                          <span className="text-[#2563EB]">{s.ma_don_hang}</span>
+                          <span className="text-indigo-600 font-extrabold text-xs">x{s.so_luong_ban} áo</span>
                         </div>
-                        <div className="flex justify-between text-gray-600">
+                        <div className="flex justify-between text-slate-600">
                           <span>KH: {s.customers?.ho_ten || 'Khách lẻ'}</span>
                           <span>{new Date(s.ngay_ban).toLocaleDateString('vi-VN')}</span>
                         </div>
-                        <div className="text-[11px] text-gray-400">Thu ngân: {s.ten_nhan_vien || 'Admin'}</div>
+                        <div className="text-[10px] text-slate-400">Thu ngân: {s.ten_nhan_vien || 'Admin'}</div>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
 
-              <div className="text-right border-t pt-3">
-                <button onClick={() => setSelectedAuditItem(null)} className="px-6 py-2 bg-gray-900 text-white font-bold rounded-xl text-sm hover:bg-gray-800">
-                  Đóng
+              <div className="text-right border-t border-[#CBD5E1] pt-4">
+                <button 
+                  onClick={() => setSelectedAuditItem(null)} 
+                  className="px-6 py-2.5 bg-[#0B132B] hover:bg-slate-800 text-white font-bold rounded-xl text-xs shadow-md transition-all"
+                >
+                  Đóng báo cáo
                 </button>
               </div>
             </div>

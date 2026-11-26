@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { ShoppingCart, CheckCircle, Printer, RotateCcw, Trash2, Mail, Search, Calendar, Edit3, X } from 'lucide-react'
+import { ShoppingCart, CheckCircle, Printer, RotateCcw, Trash2, Mail, Search, Calendar, Edit3, X, Sparkles, CreditCard, Truck } from 'lucide-react'
 
 export default function SalesPage() {
   const [inventory, setInventory] = useState<any[]>([])
@@ -11,16 +11,13 @@ export default function SalesPage() {
   
   const [cart, setCart] = useState<any[]>([])
 
-  // State cho thanh tìm kiếm chọn áo nhanh
   const [productSearchTerm, setProductSearchTerm] = useState('')
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  // State cho bộ lọc lịch sử đơn hàng
   const [searchTerm, setSearchTerm] = useState('')
   const [searchDate, setSearchDate] = useState('')
 
-  // State cho Modal chỉnh sửa đơn hàng (Edit Order)
   const [editingOrder, setEditingOrder] = useState<any | null>(null)
   const [editFormData, setEditFormData] = useState({
     ten_nhan_vien: '',
@@ -33,8 +30,6 @@ export default function SalesPage() {
     ghi_chu_coc_dan_do: ''
   })
 
-  // HẠ TẦNG PHÂN QUYỀN SẴN SÀNG:
-  // Giai đoạn hiện tại đặt true để được sửa. Về sau gắn: currentUser?.role === 'admin'
   const [isAdmin] = useState(true)
 
   const [formData, setFormData] = useState({
@@ -54,7 +49,6 @@ export default function SalesPage() {
   useEffect(() => { 
     fetchData() 
 
-    // Đóng dropdown tìm sản phẩm khi click ra ngoài
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsDropdownOpen(false)
@@ -110,7 +104,6 @@ export default function SalesPage() {
     }
   }
 
-  // Thêm nhanh vào giỏ hàng từ thanh tìm kiếm
   const handleSelectProduct = (product: any) => {
     setCart(prevCart => {
       const existingItem = prevCart.find(c => c.inventory_id === product.id)
@@ -135,13 +128,11 @@ export default function SalesPage() {
     setIsDropdownOpen(false)
   }
 
-  // Danh sách sản phẩm được lọc theo từ khóa tìm kiếm
   const filteredInventory = inventory.filter(item => {
     const query = productSearchTerm.toLowerCase()
     return item.ten_ao.toLowerCase().includes(query) || item.size.toLowerCase().includes(query)
   })
 
-  // Tính toán tài chính tạo đơn
   const subTotal = cart.reduce((acc, item) => acc + (Number(item.gia_ban) * item.so_luong_ban), 0)
   const discountAmount = subTotal * ((Number(formData.khuyen_mai) || 0) / 100)
   const finalTotal = subTotal - discountAmount + (Number(formData.phi_dieu_chinh) || 0)
@@ -206,7 +197,6 @@ export default function SalesPage() {
     }
   }
 
-  // Mở modal sửa giao dịch
   const handleOpenEdit = (order: any) => {
     if (!isAdmin) {
       alert('Chỉ Admin mới có quyền sửa đổi hóa đơn giao dịch!')
@@ -225,13 +215,10 @@ export default function SalesPage() {
     })
   }
 
-  // Cập nhật lại giao dịch đã thực hiện vào Supabase
   const handleSaveEditOrder = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingOrder) return
 
-    // Tính lại subtotal của các sản phẩm có sẵn trong order
-    const orderItemsSubTotal = editingOrder.items.reduce((acc: number, item: any) => acc + (Number(item.gia_ban) * item.so_luong_ban), 0)
     const discountRatio = 1 - (Number(editFormData.khuyen_mai) || 0) / 100
 
     try {
@@ -405,48 +392,58 @@ export default function SalesPage() {
   })
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <ShoppingCart size={32} className="text-green-600" />
-          <h1 className="text-3xl font-bold text-gray-900">Màn hình Bán Hàng (POS 1.3 Ultimate)</h1>
+    <div className="p-8 max-w-7xl mx-auto space-y-8 bg-[#F4F6F9] text-[#0B132B] min-h-screen">
+      
+      {/* Header */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#FFFFFF] p-6 rounded-2xl border border-[#CBD5E1] shadow-sm">
+        <div className="flex items-center gap-4">
+          <div className="p-3 bg-[#1E3A8A] text-white rounded-xl shadow-md flex items-center justify-center">
+            <ShoppingCart size={24} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-[#0B132B] tracking-tight font-sans">POS • Điểm Bán Hàng Thể Thao</h1>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">Hệ thống Bán hàng & Điều phối Đơn • Lên đơn nhanh, quản lý giỏ hàng & theo dõi giao dịch</p>
+          </div>
         </div>
         {isAdmin && (
-          <span className="bg-purple-100 text-purple-800 text-xs font-bold px-3 py-1 rounded-full border border-purple-200">
-            Quyền: Admin (Được sửa đơn)
+          <span className="bg-blue-50 text-[#2563EB] text-xs font-bold px-3.5 py-1.5 rounded-xl border border-blue-200 shadow-sm">
+            🛡 Quyền: Admin (Được sửa đơn)
           </span>
         )}
       </div>
 
+      {/* Grid 2 Cụm Gọn Gàng (Cụm 1: Thông tin & Vận chuyển | Cụm 2: Giỏ hàng, Chiết khấu & Chốt đơn) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         
-        {/* CỘT TRÁI: THÔNG TIN HÓA ĐƠN & VẬN CHUYỂN */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-lg shadow-sm border h-fit space-y-4">
-          <h2 className="text-xl font-semibold border-b pb-2">Thông tin Hóa Đơn</h2>
+        {/* CỤM 1: THÔNG TIN HÓA ĐƠN, VẬN CHUYỂN & TÌM KIẾM SẢN PHẨM */}
+        <div className="lg:col-span-5 bg-[#FFFFFF] p-6 rounded-2xl shadow-sm border border-[#CBD5E1] h-fit space-y-5">
+          <h2 className="text-sm font-bold text-[#0B132B] border-b border-[#CBD5E1] pb-3 flex items-center gap-2 uppercase tracking-wider font-sans">
+            <CreditCard size={16} className="text-[#2563EB]" /> Cụm 1: Khách Hàng & Giao Vận
+          </h2>
           
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1 text-blue-700">Nhân viên trực</label>
-              <input required type="text" className="w-full border rounded p-2 text-sm" value={formData.ten_nhan_vien} onChange={e => setFormData({...formData, ten_nhan_vien: e.target.value})} placeholder="Tên thu ngân" />
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0B132B] mb-1.5">Nhân viên trực</label>
+              <input required type="text" className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-medium focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all" value={formData.ten_nhan_vien} onChange={e => setFormData({...formData, ten_nhan_vien: e.target.value})} placeholder="Tên thu ngân" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Khách hàng</label>
-              <select className="w-full border rounded p-2 text-sm" value={formData.customer_id} onChange={e => setFormData({...formData, customer_id: e.target.value})}>
-                <option value="">-- Chọn KH --</option>
-                {customers.map(c => <option key={c.id} value={c.id}>{c.ho_ten}</option>)}
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#0B132B] mb-1.5">Khách hàng</label>
+              <select className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-bold focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all cursor-pointer" value={formData.customer_id} onChange={e => setFormData({...formData, customer_id: e.target.value})}>
+                <option value="">-- Chọn khách hàng --</option>
+                {customers.map(c => <option key={c.id} value={c.id}>{c.ho_ten} ({c.so_dien_thoai || 'Không SĐT'})</option>)}
               </select>
             </div>
           </div>
           
-          {/* TÍNH NĂNG MỚI: TÌM KIẾM SẢN PHẨM NHANH (LIVE SEARCH DROPDOWN) */}
-          <div className="border-t pt-3 relative" ref={dropdownRef}>
-            <label className="block text-sm font-bold text-orange-600 mb-1">🔍 Tìm kiếm và thêm áo nhanh</label>
+          {/* TÌM KIẾM SẢN PHẨM NHANH */}
+          <div className="border-t border-[#CBD5E1] pt-4 relative" ref={dropdownRef}>
+            <label className="block text-[11px] font-bold text-[#2563EB] uppercase tracking-wider mb-1.5">🔍 Tìm kiếm và thêm áo nhanh</label>
             <div className="relative">
-              <Search size={16} className="absolute left-3 top-3 text-gray-400" />
+              <Search size={16} className="absolute left-3.5 top-3 text-slate-400" />
               <input
                 type="text"
                 placeholder="Gõ tên áo (vd: Argentina, MU, Barca) hoặc Size..."
-                className="w-full border rounded-lg pl-9 pr-3 py-2 text-sm bg-orange-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 font-medium"
+                className="w-full border border-blue-300 rounded-xl pl-10 pr-3 py-2.5 text-xs bg-[#F4F6F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-medium transition-all shadow-sm"
                 value={productSearchTerm}
                 onFocus={() => setIsDropdownOpen(true)}
                 onChange={e => {
@@ -456,37 +453,38 @@ export default function SalesPage() {
               />
             </div>
 
-            {/* Menu Dropdown kết quả tìm kiếm */}
             {isDropdownOpen && (
-              <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto divide-y">
+              <div className="absolute z-20 mt-1 w-full bg-[#FFFFFF] border border-[#CBD5E1] rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-[#CBD5E1]">
                 {filteredInventory.map(item => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectProduct(item)}
-                    className="w-full text-left p-2.5 hover:bg-orange-50 flex items-center justify-between text-sm transition-colors"
+                    className="w-full text-left p-3 hover:bg-[#F4F6F9] flex items-center justify-between text-xs transition-colors"
                   >
                     <div>
-                      <div className="font-semibold text-gray-800">{item.ten_ao}</div>
-                      <div className="text-xs text-gray-500">
-                        Size: <span className="font-bold text-blue-600">{item.size}</span> | Tồn: <span className="font-bold text-orange-600">{item.so_luong}</span>
+                      <div className="font-bold text-[#0B132B]">{item.ten_ao}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Size: <span className="font-bold text-[#0B132B]">{item.size}</span> | Tồn: <span className="font-bold text-[#2563EB]">{item.so_luong}</span>
                       </div>
                     </div>
-                    <span className="font-bold text-green-700">{Number(item.gia_ban).toLocaleString('vi-VN')}đ</span>
+                    <span className="font-extrabold text-[#0B132B]">{Number(item.gia_ban).toLocaleString('vi-VN')} đ</span>
                   </button>
                 ))}
                 {filteredInventory.length === 0 && (
-                  <div className="p-3 text-center text-xs text-gray-400">Không tìm thấy áo phù hợp</div>
+                  <div className="p-4 text-center text-xs text-slate-400">Không tìm thấy áo phù hợp</div>
                 )}
               </div>
             )}
           </div>
 
           {/* PHƯƠNG THỨC GIAO HÀNG */}
-          <div className="border-t pt-3 space-y-2">
-            <label className="block text-sm font-bold text-gray-700">Phương thức giao hàng</label>
+          <div className="border-t border-[#CBD5E1] pt-4 space-y-2.5">
+            <label className="block text-[11px] font-bold text-[#0B132B] uppercase tracking-wider flex items-center gap-1.5">
+              <Truck size={15} className="text-[#2563EB]" /> Phương thức vận chuyển
+            </label>
             <select 
-              className="w-full border rounded p-2 text-sm bg-gray-50"
+              className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-bold focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all cursor-pointer"
               value={formData.van_chuyen}
               onChange={e => setFormData({...formData, van_chuyen: e.target.value})}
             >
@@ -502,7 +500,7 @@ export default function SalesPage() {
               <input 
                 type="text" 
                 placeholder="Nhập tên dịch vụ vận chuyển ngoài (GHTK, Ahamove...)" 
-                className="w-full border rounded p-2 text-sm mt-1"
+                className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-2.5 text-xs font-medium mt-1 focus:bg-white focus:outline-none"
                 value={formData.other_shipping}
                 onChange={e => setFormData({...formData, other_shipping: e.target.value})}
               />
@@ -510,96 +508,89 @@ export default function SalesPage() {
           </div>
 
           {/* TIỀN CỌC VÀ DẶN DÒ */}
-          <div className="border-t pt-3 space-y-3">
-            <label className="block text-sm font-bold text-gray-700">Thông tin cọc & Ghi chú dặn dò</label>
+          <div className="border-t border-[#CBD5E1] pt-4 space-y-3">
+            <label className="block text-[11px] font-bold text-[#0B132B] uppercase tracking-wider">Thông tin cọc & Ghi chú dặn dò</label>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Khách đã đặt cọc (VNĐ)</label>
+              <label className="block text-[10px] font-bold text-slate-500 mb-1">Khách đã đặt cọc (VNĐ)</label>
               <input 
                 type="number" 
                 min="0" 
                 step="1000"
                 placeholder="0" 
-                className="w-full border rounded p-2 text-sm text-green-700 font-bold"
+                className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-black text-[#0B132B] focus:bg-white focus:outline-none"
                 value={formData.tien_coc || ''}
                 onChange={e => setFormData({...formData, tien_coc: Number(e.target.value)})}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Dặn dò đặc biệt / Thông tin ship</label>
+              <label className="block text-[10px] font-bold text-slate-500 mb-1">Dặn dò đặc biệt / Thông tin ship</label>
               <textarea 
                 rows={2}
                 placeholder="VD: Cọc 100k qua VCB, giao buổi chiều, cho khách xem hàng..."
-                className="w-full border rounded p-2 text-sm"
+                className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-2.5 text-xs font-medium focus:bg-white focus:outline-none"
                 value={formData.ghi_chu_coc_dan_do}
                 onChange={e => setFormData({...formData, ghi_chu_coc_dan_do: e.target.value})}
               />
             </div>
           </div>
-
-          {/* CHIẾT KHẤU */}
-          <div className="border-t pt-3 grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium mb-1">Giảm giá HĐ (%)</label>
-              <input type="number" min="0" max="100" className="w-full border rounded p-2 text-sm text-red-600 font-bold" value={formData.khuyen_mai} onChange={e => setFormData({...formData, khuyen_mai: Number(e.target.value)})} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">Lý do giảm</label>
-              <input type="text" className="w-full border rounded p-2 text-sm" value={formData.ghi_chu_giam_gia} onChange={e => setFormData({...formData, ghi_chu_giam_gia: e.target.value})} placeholder="Khách quen, lỗi nhẹ..." />
-            </div>
-          </div>
         </div>
 
-        {/* CỘT PHẢI: GIỎ HÀNG & HIỆU CHỈNH GIÁ */}
-        <div className="lg:col-span-7 bg-white p-6 rounded-lg shadow-sm border h-fit flex flex-col">
-          <h2 className="text-xl font-semibold border-b pb-2">Giỏ hàng ({cart.length} món)</h2>
+        {/* CỤM 2: GIỎ HÀNG, CHIẾT KHẤU, HIỆU CHỈNH & NÚT CHỐT ĐƠN */}
+        <div className="lg:col-span-7 bg-[#FFFFFF] p-6 rounded-2xl shadow-sm border border-[#CBD5E1] h-fit flex flex-col">
+          <h2 className="text-sm font-bold text-[#0B132B] border-b border-[#CBD5E1] pb-3 flex items-center justify-between uppercase tracking-wider font-sans">
+            <span>Cụm 2: Giỏ Hàng & Thanh Toán</span>
+            <span className="text-xs bg-[#1E3A8A] text-white px-2.5 py-0.5 rounded-lg font-extrabold">{cart.length} món</span>
+          </h2>
           
-          <div className="flex-1 min-h-[200px] overflow-y-auto mt-3">
+          <div className="flex-1 min-h-[200px] max-h-[300px] overflow-y-auto mt-3">
             {cart.length === 0 ? (
-              <p className="text-center text-gray-400 mt-10">Chưa có sản phẩm nào trong giỏ.</p>
+              <div className="text-center py-14 text-slate-400 font-medium text-xs">
+                🛒 Giỏ hàng trống. Hãy tìm kiếm và thêm sản phẩm ở cột bên trái.
+              </div>
             ) : (
-              <table className="w-full text-sm text-left">
-                <thead className="bg-gray-50 border-b text-xs text-gray-600">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[#F4F6F9] border-b border-[#CBD5E1] text-[#0B132B] uppercase tracking-wider text-[10px]">
                   <tr>
-                    <th className="p-2">Sản phẩm</th>
-                    <th className="p-2 text-center w-20">SL</th>
-                    <th className="p-2 text-right w-36">Đơn giá (VNĐ)</th>
-                    <th className="p-2 text-right">Thành tiền</th>
-                    <th className="p-2 text-center w-12">Xóa</th>
+                    <th className="p-3">Sản phẩm</th>
+                    <th className="p-3 text-center w-20">SL</th>
+                    <th className="p-3 text-right w-36">Đơn giá (VNĐ)</th>
+                    <th className="p-3 text-right">Thành tiền</th>
+                    <th className="p-3 text-center w-12">Xóa</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
+                <tbody className="divide-y divide-[#CBD5E1]">
                   {cart.map(c => (
-                    <tr key={c.inventory_id} className="hover:bg-gray-50">
-                      <td className="p-2 font-medium">
-                        <div>{c.ten_ao}</div>
-                        <span className="text-xs text-blue-600 font-bold">Size: {c.size}</span>
+                    <tr key={c.inventory_id} className="hover:bg-slate-50 transition-colors">
+                      <td className="p-3 font-medium text-[#0B132B]">
+                        <div className="font-bold">{c.ten_ao}</div>
+                        <span className="inline-block mt-0.5 text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">Size: {c.size}</span>
                       </td>
-                      <td className="p-2 text-center">
+                      <td className="p-3 text-center">
                         <input 
                           type="number" 
                           min="1" 
                           max={c.ton_kho} 
-                          className="w-16 border rounded text-center p-1 text-sm" 
+                          className="w-16 bg-[#F4F6F9] border border-[#CBD5E1] rounded-lg text-center p-1.5 text-xs font-bold text-[#0B132B]" 
                           value={c.so_luong_ban} 
                           onChange={e => setCart(cart.map(item => item.inventory_id === c.inventory_id ? {...item, so_luong_ban: Number(e.target.value)} : item))} 
                         />
                       </td>
-                      <td className="p-2 text-right">
+                      <td className="p-3 text-right">
                         <input 
                           type="number" 
                           min="0" 
                           step="5000"
-                          className="w-32 border rounded text-right p-1 text-sm font-semibold text-blue-800 bg-yellow-50 focus:bg-white" 
+                          className="w-32 bg-[#F4F6F9] border border-[#CBD5E1] rounded-lg text-right p-1.5 text-xs font-bold text-[#0B132B] focus:bg-white" 
                           value={c.gia_ban} 
                           onChange={e => setCart(cart.map(item => item.inventory_id === c.inventory_id ? {...item, gia_ban: Number(e.target.value)} : item))} 
                         />
                       </td>
-                      <td className="p-2 text-right font-bold text-gray-800">
+                      <td className="p-3 text-right font-black text-[#0B132B] text-sm">
                         {(Number(c.gia_ban) * c.so_luong_ban).toLocaleString('vi-VN')} đ
                       </td>
-                      <td className="p-2 text-center">
-                        <button onClick={() => setCart(cart.filter(x => x.inventory_id !== c.inventory_id))} className="text-red-400 hover:text-red-600">
-                          <Trash2 size={16} />
+                      <td className="p-3 text-center">
+                        <button onClick={() => setCart(cart.filter(x => x.inventory_id !== c.inventory_id))} className="p-1.5 bg-red-50 text-red-500 hover:bg-red-100 rounded-lg transition-colors">
+                          <Trash2 size={15} />
                         </button>
                       </td>
                     </tr>
@@ -609,188 +600,200 @@ export default function SalesPage() {
             )}
           </div>
 
-          {/* ĐIỀU CHỈNH PHỤ PHÍ */}
-          <div className="bg-amber-50 p-3 rounded-lg mt-4 border border-amber-200">
-            <span className="text-xs font-bold text-amber-900 block mb-2">⚡ Hiệu chỉnh giá tổng đơn (Phí ship tỉnh / Đóng gói / Phụ phí)</span>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-medium text-gray-600 mb-1">Số tiền tăng (+) hoặc giảm (-)</label>
-                <input 
-                  type="number" 
-                  step="5000"
-                  placeholder="VD: 30000 hoặc -20000" 
-                  className="w-full border rounded p-1.5 text-sm font-bold text-amber-900 bg-white"
-                  value={formData.phi_dieu_chinh || ''}
-                  onChange={e => setFormData({...formData, phi_dieu_chinh: Number(e.target.value)})}
-                />
+          {/* CHIẾT KHẤU & HIỆU CHỈNH PHỤ PHÍ */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+            <div className="bg-[#F4F6F9] p-3 rounded-xl border border-[#CBD5E1] space-y-2">
+              <span className="text-[11px] font-bold text-[#0B132B] block">🏷 Chiết khấu & Giảm giá HĐ</span>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Giảm (%)</label>
+                  <input type="number" min="0" max="100" className="w-full bg-white border border-[#CBD5E1] rounded-lg p-2 text-xs font-black text-red-600 focus:outline-none" value={formData.khuyen_mai} onChange={e => setFormData({...formData, khuyen_mai: Number(e.target.value)})} />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Lý do</label>
+                  <input type="text" className="w-full bg-white border border-[#CBD5E1] rounded-lg p-2 text-xs font-medium focus:outline-none" value={formData.ghi_chu_giam_gia} onChange={e => setFormData({...formData, ghi_chu_giam_gia: e.target.value})} placeholder="Khách quen..." />
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-medium text-gray-600 mb-1">Lý do hiệu chỉnh (* Bắt buộc nếu kê giá)</label>
-                <input 
-                  type="text" 
-                  placeholder="VD: Phí ship Viettel đi Cà Mau..." 
-                  className="w-full border rounded p-1.5 text-sm bg-white"
-                  value={formData.ly_do_dieu_chinh}
-                  onChange={e => setFormData({...formData, ly_do_dieu_chinh: e.target.value})}
-                />
+            </div>
+
+            {/* KHUNG HIỆU CHỈNH GIÁ THEO YÊU CẦU: nền #F8FAFC viền #93C5FD */}
+            <div className="bg-[#F8FAFC] p-3 rounded-xl border border-[#93C5FD] space-y-2">
+              <span className="text-[11px] font-bold text-[#0B132B] block">⚡ Hiệu chỉnh giá tổng đơn (+/-)</span>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Số tiền (VNĐ)</label>
+                  <input 
+                    type="number" 
+                    step="5000"
+                    placeholder="VD: 30000" 
+                    className="w-full bg-white border border-[#93C5FD] rounded-lg p-2 text-xs font-bold text-[#0B132B] focus:outline-none"
+                    value={formData.phi_dieu_chinh || ''}
+                    onChange={e => setFormData({...formData, phi_dieu_chinh: Number(e.target.value)})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">Lý do (* Bắt buộc)</label>
+                  <input 
+                    type="text" 
+                    placeholder="Phí ship..." 
+                    className="w-full bg-white border border-[#93C5FD] rounded-lg p-2 text-xs font-medium focus:outline-none"
+                    value={formData.ly_do_dieu_chinh}
+                    onChange={e => setFormData({...formData, ly_do_dieu_chinh: e.target.value})}
+                  />
+                </div>
               </div>
             </div>
           </div>
 
           {/* TỔNG KẾT TÀI CHÍNH */}
-          <div className="bg-gray-50 p-4 rounded-lg mt-4 border space-y-1.5">
-            <div className="flex justify-between text-sm text-gray-600">
+          <div className="bg-[#F4F6F9] p-4 rounded-xl mt-4 border border-[#CBD5E1] space-y-2 text-xs">
+            <div className="flex justify-between text-slate-600">
               <span>Tạm tính hàng:</span> 
-              <span>{subTotal.toLocaleString('vi-VN')} đ</span>
+              <span className="font-bold text-[#0B132B]">{subTotal.toLocaleString('vi-VN')} đ</span>
             </div>
             {formData.khuyen_mai > 0 && (
-              <div className="flex justify-between text-sm text-red-500">
+              <div className="flex justify-between text-red-600 font-semibold">
                 <span>Giảm giá ({formData.khuyen_mai}%):</span> 
                 <span>-{discountAmount.toLocaleString('vi-VN')} đ</span>
               </div>
             )}
             {formData.phi_dieu_chinh !== 0 && (
-              <div className="flex justify-between text-sm text-amber-800 font-medium">
+              <div className="flex justify-between text-[#2563EB] font-semibold">
                 <span>Hiệu chỉnh / Phụ phí:</span> 
                 <span>{formData.phi_dieu_chinh > 0 ? '+' : ''}{Number(formData.phi_dieu_chinh).toLocaleString('vi-VN')} đ</span>
               </div>
             )}
-            <div className="flex justify-between items-end border-t pt-2">
-              <span className="font-semibold text-gray-800">TỔNG ĐƠN:</span>
-              <span className="text-2xl font-bold text-green-700">{finalTotal.toLocaleString('vi-VN')} đ</span>
+            <div className="flex justify-between items-end border-t border-[#CBD5E1] pt-2.5">
+              <span className="font-bold text-[#0B132B] text-sm font-sans">TỔNG ĐƠN HÀNG:</span>
+              <span className="text-2xl font-black text-[#0B132B]">{finalTotal.toLocaleString('vi-VN')} đ</span>
             </div>
 
             {formData.tien_coc > 0 && (
               <>
-                <div className="flex justify-between text-sm text-blue-700 pt-1">
+                <div className="flex justify-between text-[#0B132B] font-semibold pt-1">
                   <span>Khách đã cọc:</span> 
                   <span>-{Number(formData.tien_coc).toLocaleString('vi-VN')} đ</span>
                 </div>
-                <div className="flex justify-between items-end border-t border-dashed pt-1 text-red-600">
-                  <span className="font-bold text-sm">CẦN THU THÊM (COD):</span>
-                  <span className="text-xl font-extrabold">{remainingDue.toLocaleString('vi-VN')} đ</span>
+                <div className="flex justify-between items-end border-t border-[#CBD5E1] border-dashed pt-2 text-red-600">
+                  <span className="font-extrabold text-sm">CẦN THU THÊM (COD):</span>
+                  <span className="text-xl font-black">{remainingDue.toLocaleString('vi-VN')} đ</span>
                 </div>
               </>
             )}
           </div>
 
+          {/* Nút CHỐT ĐƠN HÀNG hiển thị trực tiếp tổng tiền ngay trên nút bấm */}
           <button 
             onClick={handleCheckout} 
-            className="w-full mt-4 bg-green-600 text-white p-3.5 rounded-lg hover:bg-green-700 font-black text-lg flex justify-center items-center gap-2 transition-all shadow-md"
+            className="w-full mt-4 bg-[#1E3A8A] hover:bg-[#1d4ed8] active:scale-[0.99] text-white p-4 rounded-2xl font-black text-sm tracking-wider flex justify-center items-center gap-3 transition-all shadow-lg shadow-[#1E3A8A]/25 uppercase font-sans"
           >
-            <CheckCircle size={24} /> CHỐT ĐƠN
+            <CheckCircle size={20} className="text-blue-300" /> 
+            <span>CHỐT ĐƠN HÀNG • {finalTotal.toLocaleString('vi-VN')} đ</span>
           </button>
         </div>
 
-        {/* BẢNG LỊCH SỬ HÓA ĐƠN */}
-        <div className="lg:col-span-12 bg-white rounded-lg shadow-sm border overflow-hidden mt-4">
-          <div className="p-4 bg-gray-50 border-b flex flex-col sm:flex-row items-center justify-between gap-4">
-            <span className="font-semibold text-gray-700">Lịch sử Hóa đơn ({filteredHistory.length})</span>
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-              <div className="relative w-full sm:w-64">
-                <Search size={16} className="absolute left-3 top-2.5 text-gray-400" />
+        {/* LỊCH SỬ HÓA ĐƠN */}
+        <div className="lg:col-span-12 bg-[#FFFFFF] rounded-2xl shadow-sm border border-[#CBD5E1] overflow-hidden mt-4">
+          <div className="p-4 bg-[#F4F6F9] border-b border-[#CBD5E1] flex flex-col md:flex-row items-center justify-between gap-4">
+            <span className="font-bold text-[#0B132B] text-xs uppercase tracking-wider font-sans">Lịch sử Hóa đơn ({filteredHistory.length} đơn)</span>
+            <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+              <div className="relative w-full sm:w-72">
+                <Search size={15} className="absolute left-3.5 top-3 text-slate-400" />
                 <input 
                   type="text" 
                   placeholder="Tìm khách, tên áo, mã đơn, dặn dò..." 
-                  className="pl-9 p-2 border rounded w-full text-sm"
+                  className="w-full pl-10 pr-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#0B132B] placeholder-slate-400 focus:outline-none focus:border-[#1E3A8A] shadow-sm font-medium transition-all"
                   value={searchTerm} 
                   onChange={(e) => setSearchTerm(e.target.value)} 
                 />
               </div>
               <div className="relative w-full sm:w-auto">
-                <Calendar size={16} className="absolute left-3 top-2.5 text-gray-400" />
+                <Calendar size={15} className="absolute left-3.5 top-3 text-slate-400" />
                 <input 
                   type="date" 
-                  className="pl-9 p-2 border rounded w-full text-sm text-gray-600"
+                  className="w-full pl-10 pr-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#0B132B] font-medium shadow-sm"
                   value={searchDate} 
                   onChange={(e) => setSearchDate(e.target.value)} 
                 />
               </div>
               {(searchTerm || searchDate) && (
-                <button onClick={() => {setSearchTerm(''); setSearchDate('')}} className="text-sm text-red-500 hover:underline whitespace-nowrap">Xóa bộ lọc</button>
+                <button onClick={() => {setSearchTerm(''); setSearchDate('')}} className="text-xs text-red-500 hover:underline font-bold whitespace-nowrap">Xóa bộ lọc</button>
               )}
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-100 border-b">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F4F6F9] border-b border-[#CBD5E1] text-[#0B132B] uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="p-4">Mã Đơn / Ngày</th>
-                  <th className="p-4">Khách hàng & Vận chuyển</th>
-                  <th className="p-4">Sản phẩm & Ghi chú</th>
-                  <th className="p-4 text-right">Tổng đơn / Thu COD</th>
-                  <th className="p-4 text-center">Thao tác</th>
+                  <th className="p-4">Mã Đơn / Thời Gian</th>
+                  <th className="p-4">Khách Hàng & Vận Chuyển</th>
+                  <th className="p-4">Sản Phẩm & Ghi Chú</th>
+                  <th className="p-4 text-right">Tổng Đơn / Thu COD</th>
+                  <th className="p-4 text-center">Thao Tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-[#CBD5E1]">
                 {filteredHistory.map((order) => {
                   const codBalance = order.tong_tien_don - (order.tien_coc || 0)
                   return (
-                    <tr key={order.ma_don_hang} className={order.trang_thai_don === 'BI_BOM' ? 'bg-red-50 text-gray-400' : 'hover:bg-gray-50'}>
+                    <tr key={order.ma_don_hang} className={order.trang_thai_don === 'BI_BOM' ? 'bg-red-50/50 text-slate-400' : 'hover:bg-slate-50 transition-colors'}>
                       <td className="p-4">
-                        <div className="font-bold text-blue-600">{order.ma_don_hang}</div>
-                        <div className="text-xs text-gray-500">{new Date(order.ngay_ban).toLocaleDateString('vi-VN')}</div>
-                        <div className="text-[11px] text-gray-400">NV: {order.ten_nhan_vien || 'N/A'}</div>
+                        <div className="font-bold text-[#0B132B] text-xs">{order.ma_don_hang}</div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{new Date(order.ngay_ban).toLocaleDateString('vi-VN')}</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">NV: {order.ten_nhan_vien || 'N/A'}</div>
                       </td>
                       <td className="p-4">
-                        <div className="font-medium text-gray-900">{order.customers?.ho_ten}</div>
-                        <div className="text-xs text-gray-500">{order.customers?.so_dien_thoai}</div>
-                        <span className="inline-block mt-1 bg-blue-100 text-blue-800 text-[10px] font-semibold px-2 py-0.5 rounded">
+                        <div className="font-bold text-[#0B132B]">{order.customers?.ho_ten}</div>
+                        <div className="text-[11px] text-slate-500">{order.customers?.so_dien_thoai}</div>
+                        <span className="inline-block mt-1.5 bg-blue-50 text-[#2563EB] text-[10px] font-bold px-2 py-0.5 rounded border border-blue-200">
                           {order.van_chuyen}
                         </span>
                       </td>
-                      <td className="p-4 text-xs">
+                      <td className="p-4 text-xs space-y-1">
                         {order.items.map((i: any, idx: number) => (
-                          <div key={idx}>
-                            • {i.inventory?.ten_ao} <span className="font-bold text-gray-500">(Size {i.inventory?.size})</span> x{i.so_luong_ban} ({Number(i.gia_ban).toLocaleString('vi-VN')}đ)
+                          <div key={idx} className="text-[#0B132B]">
+                            • <b>{i.inventory?.ten_ao}</b> <span className="text-[#2563EB] font-bold">(Size {i.inventory?.size})</span> x{i.so_luong_ban} ({Number(i.gia_ban).toLocaleString('vi-VN')}đ)
                           </div>
                         ))}
-                        {order.khuyen_mai > 0 && <span className="text-red-500 font-bold block mt-1">Giảm giá: -{order.khuyen_mai}%</span>}
+                        {order.khuyen_mai > 0 && <span className="text-red-500 font-bold block">Giảm giá: -{order.khuyen_mai}%</span>}
                         {order.phi_dieu_chinh !== 0 && (
-                          <span className="text-amber-700 block mt-0.5">
+                          <span className="text-[#2563EB] font-medium block">
                             Phụ thu: {order.phi_dieu_chinh > 0 ? '+' : ''}{Number(order.phi_dieu_chinh).toLocaleString('vi-VN')}đ ({order.ly_do_dieu_chinh})
                           </span>
                         )}
                         {order.ghi_chu_coc_dan_do && (
-                          <div className="mt-1 p-1 bg-yellow-50 border border-yellow-200 rounded text-amber-900 font-medium">
+                          <div className="mt-1 p-2 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 font-medium">
                             📝 {order.ghi_chu_coc_dan_do}
                           </div>
                         )}
                       </td>
                       <td className="p-4 text-right">
-                        <div className="font-black text-green-700 text-base">{Number(order.tong_tien_don).toLocaleString('vi-VN')} đ</div>
+                        <div className="font-black text-[#0B132B] text-sm">{Number(order.tong_tien_don).toLocaleString('vi-VN')} đ</div>
                         {order.tien_coc > 0 && (
-                          <div className="text-xs mt-0.5">
-                            <span className="text-gray-500">Cọc: {Number(order.tien_coc).toLocaleString('vi-VN')}đ</span>
-                            <div className="font-bold text-red-600">Thu COD: {codBalance.toLocaleString('vi-VN')}đ</div>
+                          <div className="text-[11px] mt-1 space-y-0.5">
+                            <span className="text-slate-500">Cọc: {Number(order.tien_coc).toLocaleString('vi-VN')}đ</span>
+                            <div className="font-black text-red-600">Thu COD: {codBalance.toLocaleString('vi-VN')}đ</div>
                           </div>
                         )}
                       </td>
                       <td className="p-4 text-center">
-                        <div className="flex items-center justify-center gap-2.5">
-                          <button onClick={() => handlePrint(order)} title="In hóa đơn" className="text-gray-500 hover:text-blue-600">
-                            <Printer size={18} />
+                        <div className="flex items-center justify-center gap-2">
+                          <button onClick={() => handlePrint(order)} title="In hóa đơn" className="p-2 bg-[#F4F6F9] hover:bg-slate-200 text-[#0B132B] rounded-lg transition-colors border border-[#CBD5E1]">
+                            <Printer size={16} />
                           </button>
-                          <button onClick={() => handleEmail(order)} title="Gửi Email Hóa Đơn" className="text-gray-500 hover:text-orange-600">
-                            <Mail size={18} />
+                          <button onClick={() => handleEmail(order)} title="Gửi Email Hóa Đơn" className="p-2 bg-blue-50 hover:bg-blue-100 text-[#2563EB] rounded-lg transition-colors border border-blue-200">
+                            <Mail size={16} />
                           </button>
-                          
-                          {/* NÚT CHỈNH SỬA ĐƠN HÀNG (CÓ CHUẨN BỊ PHÂN QUYỀN) */}
-                          <button 
-                            onClick={() => handleOpenEdit(order)} 
-                            title="Sửa thông tin hóa đơn (Admin)" 
-                            className="text-gray-500 hover:text-purple-600"
-                          >
-                            <Edit3 size={18} />
+                          <button onClick={() => handleOpenEdit(order)} title="Sửa thông tin hóa đơn (Admin)" className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg transition-colors border border-indigo-200">
+                            <Edit3 size={16} />
                           </button>
-
                           {order.trang_thai_don === 'THANH_CONG' ? (
-                            <button onClick={() => handleReturnOrder(order)} title="Khách bom đơn" className="text-red-500 hover:text-red-700">
-                              <RotateCcw size={18} />
+                            <button onClick={() => handleReturnOrder(order)} title="Khách bom đơn" className="p-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors border border-red-200">
+                              <RotateCcw size={16} />
                             </button>
                           ) : (
-                            <span className="text-[10px] font-bold bg-red-200 text-red-800 px-1.5 py-0.5 rounded">BOM</span>
+                            <span className="text-[10px] font-black bg-red-100 text-red-700 px-2 py-1 rounded-md border border-red-200">BOM</span>
                           )}
                         </div>
                       </td>
@@ -798,7 +801,7 @@ export default function SalesPage() {
                   )
                 })}
                 {filteredHistory.length === 0 && (
-                  <tr><td colSpan={5} className="p-8 text-center text-gray-500">Không tìm thấy dữ liệu hóa đơn nào.</td></tr>
+                  <tr><td colSpan={5} className="p-12 text-center text-slate-400 font-medium">Không tìm thấy dữ liệu hóa đơn nào.</td></tr>
                 )}
               </tbody>
             </table>
@@ -807,16 +810,16 @@ export default function SalesPage() {
 
       </div>
 
-      {/* MODAL SỬA GIAO DỊCH (EDIT ORDER MODAL) */}
+      {/* MODAL SỬA GIAO DỊCH */}
       {editingOrder && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3">
+        <div className="fixed inset-0 bg-slate-950/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in">
+          <div className="bg-[#FFFFFF] rounded-2xl shadow-2xl max-w-xl w-full p-8 space-y-5 max-h-[90vh] overflow-y-auto border border-[#CBD5E1]">
+            <div className="flex items-center justify-between border-b border-[#CBD5E1] pb-4">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Sửa hóa đơn: {editingOrder.ma_don_hang}</h3>
-                <span className="text-xs text-gray-500">Khách hàng: {editingOrder.customers?.ho_ten}</span>
+                <h3 className="text-lg font-black text-[#0B132B] font-sans">Sửa Hóa Đơn: {editingOrder.ma_don_hang}</h3>
+                <span className="text-xs text-slate-500 font-medium">Khách hàng: <b>{editingOrder.customers?.ho_ten}</b></span>
               </div>
-              <button onClick={() => setEditingOrder(null)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setEditingOrder(null)} className="p-2 hover:bg-[#F4F6F9] rounded-full text-slate-400 hover:text-[#0B132B] transition-colors">
                 <X size={20} />
               </button>
             </div>
@@ -824,21 +827,21 @@ export default function SalesPage() {
             <form onSubmit={handleSaveEditOrder} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Thu ngân</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Thu ngân</label>
                   <input
                     type="text"
                     required
-                    className="w-full border rounded p-2 text-sm"
+                    className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-medium focus:bg-white focus:outline-none"
                     value={editFormData.ten_nhan_vien}
                     onChange={e => setEditFormData({ ...editFormData, ten_nhan_vien: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Phương thức vận chuyển</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Phương thức vận chuyển</label>
                   <input
                     type="text"
                     required
-                    className="w-full border rounded p-2 text-sm"
+                    className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-medium focus:bg-white focus:outline-none"
                     value={editFormData.van_chuyen}
                     onChange={e => setEditFormData({ ...editFormData, van_chuyen: e.target.value })}
                   />
@@ -847,43 +850,44 @@ export default function SalesPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Chiết khấu (%)</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Chiết khấu (%)</label>
                   <input
                     type="number"
                     min="0"
                     max="100"
-                    className="w-full border rounded p-2 text-sm text-red-600 font-bold"
+                    className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-black text-red-600 focus:bg-white focus:outline-none"
                     value={editFormData.khuyen_mai}
                     onChange={e => setEditFormData({ ...editFormData, khuyen_mai: Number(e.target.value) })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Lý do giảm giá</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Lý do giảm giá</label>
                   <input
                     type="text"
-                    className="w-full border rounded p-2 text-sm"
+                    className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-medium focus:bg-white focus:outline-none"
                     value={editFormData.ghi_chu_giam_gia}
                     onChange={e => setEditFormData({ ...editFormData, ghi_chu_giam_gia: e.target.value })}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 bg-amber-50 p-3 rounded-lg border border-amber-200">
+              {/* KHUNG HIỆU CHỈNH GIÁ TRONG MODAL: nền #F8FAFC viền #93C5FD */}
+              <div className="grid grid-cols-2 gap-4 bg-[#F8FAFC] p-4 rounded-xl border border-[#93C5FD]">
                 <div>
-                  <label className="block text-xs font-semibold text-amber-900 mb-1">Phụ phí / Hiệu chỉnh (VNĐ)</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Phụ phí / Hiệu chỉnh (VNĐ)</label>
                   <input
                     type="number"
                     step="1000"
-                    className="w-full border rounded p-2 text-sm font-bold bg-white"
+                    className="w-full bg-white border border-[#93C5FD] rounded-xl p-3 text-xs font-black text-[#0B132B] focus:outline-none"
                     value={editFormData.phi_dieu_chinh}
                     onChange={e => setEditFormData({ ...editFormData, phi_dieu_chinh: Number(e.target.value) })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-amber-900 mb-1">Lý do hiệu chỉnh</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Lý do hiệu chỉnh</label>
                   <input
                     type="text"
-                    className="w-full border rounded p-2 text-sm bg-white"
+                    className="w-full bg-white border border-[#93C5FD] rounded-xl p-3 text-xs font-medium focus:outline-none"
                     value={editFormData.ly_do_dieu_chinh}
                     onChange={e => setEditFormData({ ...editFormData, ly_do_dieu_chinh: e.target.value })}
                   />
@@ -892,38 +896,38 @@ export default function SalesPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tiền cọc (VNĐ)</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Tiền cọc (VNĐ)</label>
                   <input
                     type="number"
                     min="0"
                     step="1000"
-                    className="w-full border rounded p-2 text-sm text-green-700 font-bold"
+                    className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-black text-[#0B132B] focus:bg-white focus:outline-none"
                     value={editFormData.tien_coc}
                     onChange={e => setEditFormData({ ...editFormData, tien_coc: Number(e.target.value) })}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Dặn dò / Ghi chú ship</label>
+                  <label className="block text-xs font-bold text-[#0B132B] mb-1.5">Dặn dò / Ghi chú ship</label>
                   <textarea
                     rows={2}
-                    className="w-full border rounded p-2 text-sm"
+                    className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-medium focus:bg-white focus:outline-none"
                     value={editFormData.ghi_chu_coc_dan_do}
                     onChange={e => setEditFormData({ ...editFormData, ghi_chu_coc_dan_do: e.target.value })}
                   />
                 </div>
               </div>
 
-              <div className="border-t pt-4 flex justify-end gap-3">
+              <div className="border-t border-[#CBD5E1] pt-5 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setEditingOrder(null)}
-                  className="px-4 py-2 border rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-50"
+                  className="px-5 py-2.5 bg-[#F4F6F9] hover:bg-slate-200 text-[#0B132B] rounded-xl text-xs font-bold transition-all border border-[#CBD5E1]"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-bold hover:bg-purple-700 shadow-md"
+                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#1d4ed8] text-white rounded-xl text-xs font-bold shadow-lg transition-all uppercase"
                 >
                   Lưu thay đổi
                 </button>

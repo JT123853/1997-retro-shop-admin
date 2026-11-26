@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
-import { Package, PlusCircle, Trash2, Edit, X, Image as ImageIcon, UploadCloud, Search, History, Calendar } from 'lucide-react'
+import { Package, PlusCircle, Trash2, Edit, X, Image as ImageIcon, UploadCloud, Search, History, Calendar, Sparkles } from 'lucide-react'
 
 export default function InventoryPage() {
   const [inventory, setInventory] = useState<any[]>([])
@@ -15,7 +15,6 @@ export default function InventoryPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string>('')
   
-  // State tìm kiếm kho & tìm kiếm lịch sử nhập
   const [inventorySearch, setInventorySearch] = useState('')
   const [receiptSearch, setReceiptSearch] = useState('')
   const [activeTab, setActiveTab] = useState<'stock' | 'history'>('stock')
@@ -67,7 +66,6 @@ export default function InventoryPage() {
     }
 
     if (isEditing && editId) {
-      // Tìm sản phẩm trước khi sửa để tính độ lệch số lượng
       const oldItem = inventory.find(i => i.id === editId)
       const diff = Number(formData.so_luong) - (oldItem?.so_luong || 0)
 
@@ -80,7 +78,6 @@ export default function InventoryPage() {
         hinh_anh: finalImageUrl
       }).eq('id', editId)
 
-      // Nếu số lượng tăng thêm (bù hàng, nhập thêm) -> Ghi nhận vào lịch sử nhập
       if (diff > 0) {
         await supabase.from('inventory_receipts').insert([{
           inventory_id: editId,
@@ -96,7 +93,6 @@ export default function InventoryPage() {
       setIsEditing(false)
       setEditId(null)
     } else {
-      // Thêm mới sản phẩm -> Thêm vào inventory và tạo 1 record trong inventory_receipts
       const { data: newInv, error } = await supabase.from('inventory').insert([{
         ten_ao: formData.ten_ao,
         size: formData.size,
@@ -139,13 +135,11 @@ export default function InventoryPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  // Lọc sản phẩm tồn kho
   const filteredInventory = inventory.filter(i => 
     i.ten_ao.toLowerCase().includes(inventorySearch.toLowerCase()) || 
     i.size.toLowerCase().includes(inventorySearch.toLowerCase())
   )
 
-  // Lọc lịch sử nhập hàng
   const filteredReceipts = receipts.filter(r => 
     r.ten_ao.toLowerCase().includes(receiptSearch.toLowerCase()) || 
     r.size.toLowerCase().includes(receiptSearch.toLowerCase()) ||
@@ -153,224 +147,240 @@ export default function InventoryPage() {
   )
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8 relative">
+    <div className="p-8 max-w-7xl mx-auto space-y-8 relative bg-[#F4F6F9] text-[#0B132B] min-h-screen">
       {enlargedImage && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm" onClick={() => setEnlargedImage(null)}>
+        <div className="fixed inset-0 bg-slate-950/80 z-50 flex items-center justify-center p-4 backdrop-blur-md animate-fade-in" onClick={() => setEnlargedImage(null)}>
           <div className="relative max-w-3xl w-full flex justify-center">
-            <button className="absolute -top-12 right-0 text-white hover:text-red-400" onClick={() => setEnlargedImage(null)}>
-              <X size={36} />
+            <button className="absolute -top-12 right-0 text-white hover:text-blue-400 transition-colors" onClick={() => setEnlargedImage(null)}>
+              <X size={32} />
             </button>
-            <img src={enlargedImage} alt="Phóng to" className="max-h-[85vh] object-contain rounded-xl shadow-2xl" />
+            <img src={enlargedImage} alt="Phóng to" className="max-h-[85vh] object-contain rounded-2xl shadow-2xl border border-slate-700" />
           </div>
         </div>
       )}
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Package size={32} className="text-orange-600" />
-          <h1 className="text-3xl font-bold text-gray-900">Quản lý Tồn kho & Lịch sử Nhập hàng</h1>
+      {/* Header */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#FFFFFF] p-6 rounded-2xl border border-[#CBD5E1] shadow-sm">
+        <div className="flex items-center gap-4">
+          <div className="p-3 bg-[#1E3A8A] text-white rounded-2xl shadow-lg shadow-[#1E3A8A]/25 flex items-center justify-center">
+            <Package size={26} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-[#0B132B] tracking-tight font-sans">Quản Lý Tồn Kho & Lịch Sử Nhập Hàng</h1>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">Kiểm soát danh mục áo retro, giá vốn, giá bán lẻ và nhật ký nhập hàng</p>
+          </div>
         </div>
-        <div className="flex bg-gray-100 p-1 rounded-lg border">
+
+        <div className="flex bg-[#F4F6F9] p-1.5 rounded-xl border border-[#CBD5E1] shadow-inner">
           <button 
             onClick={() => setActiveTab('stock')}
-            className={`px-4 py-2 text-sm font-bold rounded-md transition-all ${activeTab === 'stock' ? 'bg-white shadow text-orange-600' : 'text-gray-600'}`}
+            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${activeTab === 'stock' ? 'bg-[#FFFFFF] shadow-md text-[#1E3A8A]' : 'text-slate-600 hover:text-[#0B132B]'}`}
           >
             Danh sách kho ({filteredInventory.length})
           </button>
           <button 
             onClick={() => setActiveTab('history')}
-            className={`px-4 py-2 text-sm font-bold rounded-md transition-all flex items-center gap-2 ${activeTab === 'history' ? 'bg-white shadow text-blue-600' : 'text-gray-600'}`}
+            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 ${activeTab === 'history' ? 'bg-[#FFFFFF] shadow-md text-[#2563EB]' : 'text-slate-600 hover:text-[#0B132B]'}`}
           >
-            <History size={16} /> Lịch sử nhập hàng ({filteredReceipts.length})
+            <History size={15} /> Lịch sử nhập hàng ({filteredReceipts.length})
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
         {/* FORM NHẬP / SỬA HÀNG */}
-        <div className="lg:col-span-1 bg-white p-6 rounded-lg shadow-sm border h-fit">
-          <h2 className="text-xl font-semibold mb-4 border-b pb-2">
-            {isEditing ? 'Sửa kho / Bù hàng' : 'Nhập lô hàng mới'}
-          </h2>
+        <div className="lg:col-span-4 bg-[#FFFFFF] p-6 rounded-2xl shadow-sm border border-[#CBD5E1] h-fit space-y-5">
+          <div className="flex items-center justify-between border-b border-[#CBD5E1] pb-3">
+            <h2 className="text-base font-bold text-[#0B132B] flex items-center gap-2 font-sans">
+              <Sparkles size={16} className="text-[#2563EB]" />
+              {isEditing ? 'Sửa thông tin / Bù hàng' : 'Nhập lô hàng mới'}
+            </h2>
+            {isEditing && (
+              <span className="text-[10px] font-bold bg-blue-50 text-[#2563EB] px-2 py-0.5 rounded border border-blue-200">Đang chỉnh sửa</span>
+            )}
+          </div>
           
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="p-4 border-2 border-dashed border-blue-200 bg-blue-50/50 rounded-lg text-center">
-              <label className="block text-sm font-bold mb-2 text-blue-700">Hình ảnh áo</label>
+            <div className="p-4 border-2 border-dashed border-[#CBD5E1] bg-[#F4F6F9] rounded-2xl text-center transition-all hover:bg-white">
+              <label className="block text-xs font-bold mb-2 text-[#0B132B] uppercase tracking-wider">Hình ảnh sản phẩm</label>
               {previewUrl ? (
                 <div className="relative inline-block mb-3">
-                  <img src={previewUrl} alt="Preview" className="h-32 object-cover rounded border shadow-sm" />
-                  <button type="button" onClick={() => { setSelectedFile(null); setPreviewUrl(''); setFormData({...formData, hinh_anh: ''}) }} className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1">
+                  <img src={previewUrl} alt="Preview" className="h-32 object-cover rounded-xl border border-[#CBD5E1] shadow-md" />
+                  <button type="button" onClick={() => { setSelectedFile(null); setPreviewUrl(''); setFormData({...formData, hinh_anh: ''}) }} className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-md hover:bg-red-700 transition-colors">
                     <X size={14} />
                   </button>
                 </div>
               ) : (
-                <div className="flex justify-center mb-3"><UploadCloud size={36} className="text-blue-300" /></div>
+                <div className="flex justify-center mb-3 text-slate-400"><UploadCloud size={38} /></div>
               )}
               <input type="file" id="fileUpload" accept="image/*" onChange={handleFileChange} className="hidden" />
-              <label htmlFor="fileUpload" className="cursor-pointer bg-blue-100 text-blue-700 hover:bg-blue-200 px-4 py-2 rounded font-medium text-sm inline-block">
+              <label htmlFor="fileUpload" className="cursor-pointer bg-white border border-[#CBD5E1] text-[#1E3A8A] hover:bg-slate-50 px-4 py-2 rounded-xl font-bold text-xs inline-block shadow-sm transition-all">
                 {previewUrl ? 'Đổi ảnh khác' : 'Chọn ảnh từ máy...'}
               </label>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1">Tên áo / Đội bóng</label>
-              <input required type="text" className="w-full border rounded p-2 text-sm" value={formData.ten_ao} onChange={e => setFormData({...formData, ten_ao: e.target.value})} placeholder="VD: Barcelona away 26/27 ( Player )" />
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B132B] mb-1.5">Tên áo / Đội bóng</label>
+              <input required type="text" className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-medium focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all" value={formData.ten_ao} onChange={e => setFormData({...formData, ten_ao: e.target.value})} placeholder="VD: Barcelona away 97/98 ( Player )" />
             </div>
             
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Size</label>
-                <select className="w-full border rounded p-2 text-sm" value={formData.size} onChange={e => setFormData({...formData, size: e.target.value})}>
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#0B132B] mb-1.5">Size áo</label>
+                <select className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-bold focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all cursor-pointer" value={formData.size} onChange={e => setFormData({...formData, size: e.target.value})}>
                   <option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Số lượng {isEditing ? 'mới' : 'nhập'}</label>
-                <input required type="number" min="0" className="w-full border rounded p-2 text-sm" value={formData.so_luong} onChange={e => setFormData({...formData, so_luong: Number(e.target.value)})} />
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#0B132B] mb-1.5">Số lượng {isEditing ? 'mới' : 'nhập'}</label>
+                <input required type="number" min="0" className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-3 text-xs font-bold focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all" value={formData.so_luong} onChange={e => setFormData({...formData, so_luong: Number(e.target.value)})} />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium mb-1 text-red-600">Giá Vốn Nhập</label>
-                <input required type="number" min="0" className="w-full border rounded p-2 text-sm text-red-600" value={formData.gia_nhap} onChange={e => setFormData({...formData, gia_nhap: Number(e.target.value)})} />
+                <label className="block text-xs font-bold uppercase tracking-wider text-red-600 mb-1.5">Giá Vốn Nhập</label>
+                <input required type="number" min="0" className="w-full bg-red-50/40 border border-red-200 rounded-xl p-3 text-xs font-bold text-red-600 focus:bg-white focus:outline-none focus:border-red-500 transition-all" value={formData.gia_nhap} onChange={e => setFormData({...formData, gia_nhap: Number(e.target.value)})} />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1 text-green-600">Giá Bán Lẻ</label>
-                <input required type="number" min="0" className="w-full border rounded p-2 text-sm text-green-600 font-bold" value={formData.gia_ban} onChange={e => setFormData({...formData, gia_ban: Number(e.target.value)})} />
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#2563EB] mb-1.5">Giá Bán Lẻ</label>
+                <input required type="number" min="0" className="w-full bg-blue-50/40 border border-blue-200 rounded-xl p-3 text-xs font-extrabold text-[#1E3A8A] focus:bg-white focus:outline-none focus:border-[#2563EB] transition-all" value={formData.gia_ban} onChange={e => setFormData({...formData, gia_ban: Number(e.target.value)})} />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Ghi chú đợt nhập (Lý do bù/nhà cung cấp)</label>
-              <input type="text" className="w-full border rounded p-2 text-sm" placeholder="VD: NCC bù áo lỗi đợt 1..." value={formData.ghi_chu_nhap} onChange={e => setFormData({...formData, ghi_chu_nhap: e.target.value})} />
+              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">Ghi chú đợt nhập (Lý do bù / Nhà cung cấp)</label>
+              <input type="text" className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-2.5 text-xs font-medium focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all" placeholder="VD: NCC bù áo lỗi đợt 1..." value={formData.ghi_chu_nhap} onChange={e => setFormData({...formData, ghi_chu_nhap: e.target.value})} />
             </div>
 
-            <div className="flex gap-2">
-              <button type="submit" disabled={uploading} className={`flex-1 text-white p-3 rounded font-semibold flex justify-center gap-2 ${uploading ? 'bg-gray-400' : 'bg-orange-600 hover:bg-orange-700'}`}>
-                {uploading ? 'Đang lưu...' : (isEditing ? <><Edit size={18} /> LƯU THAY ĐỔI</> : <><PlusCircle size={18} /> NHẬP HÀNG VÀO KHO</>)}
+            <div className="flex gap-2 pt-2">
+              <button type="submit" disabled={uploading} className={`flex-1 text-white py-3.5 px-4 rounded-xl font-bold text-xs flex justify-center items-center gap-2 shadow-lg transition-all ${uploading ? 'bg-slate-400' : 'bg-[#1E3A8A] hover:bg-[#1d4ed8] shadow-[#1E3A8A]/25 active:scale-[0.99]'}`}>
+                {uploading ? 'Đang lưu...' : (isEditing ? <><Edit size={16} /> LƯU THAY ĐỔI</> : <><PlusCircle size={16} /> NHẬP HÀNG VÀO KHO</>)}
               </button>
               {isEditing && (
-                <button type="button" onClick={() => { setIsEditing(false); setFormData({ ten_ao: '', size: 'M', so_luong: 0, gia_nhap: 0, gia_ban: 0, hinh_anh: '', ghi_chu_nhap: '' }); setSelectedFile(null); setPreviewUrl('') }} className="bg-gray-200 p-3 rounded font-semibold text-sm">HỦY</button>
+                <button type="button" onClick={() => { setIsEditing(false); setFormData({ ten_ao: '', size: 'M', so_luong: 0, gia_nhap: 0, gia_ban: 0, hinh_anh: '', ghi_chu_nhap: '' }); setSelectedFile(null); setPreviewUrl('') }} className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-3.5 rounded-xl font-bold text-xs transition-all">HỦY</button>
               )}
             </div>
           </form>
         </div>
 
-        {/* TAB 1: DANH SÁCH SẢN PHẨM HIỆN TẠI */}
-        {activeTab === 'stock' ? (
-          <div className="lg:col-span-2 bg-white rounded-lg shadow-sm border overflow-hidden">
-            <div className="p-4 bg-gray-50 border-b flex items-center justify-between gap-4">
-              <span className="font-semibold text-gray-700">Tồn kho hiện tại</span>
-              <div className="relative w-72">
-                <Search size={16} className="absolute left-3 top-2.5 text-gray-400" />
-                <input 
-                  type="text" 
-                  placeholder="Tìm theo tên áo hoặc size..." 
-                  className="pl-9 p-2 border rounded w-full text-sm"
-                  value={inventorySearch}
-                  onChange={e => setInventorySearch(e.target.value)}
-                />
+        {/* TAB 1 & 2: DANH SÁCH HOẶC LỊCH SỬ */}
+        <div className="lg:col-span-8 bg-[#FFFFFF] rounded-2xl shadow-sm border border-[#CBD5E1] overflow-hidden flex flex-col">
+          {activeTab === 'stock' ? (
+            <>
+              <div className="p-4 bg-[#F4F6F9] border-b border-[#CBD5E1] flex items-center justify-between gap-4">
+                <span className="font-bold text-[#0B132B] text-xs uppercase tracking-wider font-sans">Tồn kho hiện tại ({filteredInventory.length} sản phẩm)</span>
+                <div className="relative w-72">
+                  <Search size={15} className="absolute left-3.5 top-3 text-slate-400" />
+                  <input 
+                    type="text" 
+                    placeholder="Tìm theo tên áo hoặc size..." 
+                    className="w-full pl-10 pr-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#1E3A8A] shadow-sm font-medium transition-all"
+                    value={inventorySearch}
+                    onChange={e => setInventorySearch(e.target.value)}
+                  />
+                </div>
               </div>
-            </div>
-            <div className="overflow-x-auto max-h-[650px]">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-gray-50 sticky top-0 border-b shadow-sm">
-                  <tr>
-                    <th className="p-3">Ảnh</th>
-                    <th className="p-3">Sản phẩm</th>
-                    <th className="p-3 text-center">Tồn</th>
-                    <th className="p-3 text-right">Giá bán</th>
-                    <th className="p-3 text-center">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filteredInventory.map((item) => (
-                    <tr key={item.id} className="hover:bg-gray-50">
-                      <td className="p-3">
-                        {item.hinh_anh ? (
-                          <img src={item.hinh_anh} alt="áo" className="w-12 h-12 object-cover rounded cursor-pointer border" onClick={() => setEnlargedImage(item.hinh_anh)} />
-                        ) : (
-                          <div className="w-12 h-12 bg-gray-100 rounded flex items-center justify-center text-gray-400 border"><ImageIcon size={18} /></div>
-                        )}
-                      </td>
-                      <td className="p-3 font-medium">
-                        <div>{item.ten_ao}</div>
-                        <span className="text-xs text-blue-600 font-bold">Size: {item.size}</span>
-                      </td>
-                      <td className="p-3 text-center font-bold text-base">{item.so_luong}</td>
-                      <td className="p-3 text-right font-bold text-green-600">{Number(item.gia_ban).toLocaleString('vi-VN')} đ</td>
-                      <td className="p-3 text-center">
-                        <div className="flex items-center justify-center gap-3">
-                          <button onClick={() => handleEditClick(item)} className="text-blue-500 hover:text-blue-700" title="Chỉnh sửa"><Edit size={18} /></button>
-                          <button onClick={async () => {
-                            if (!confirm('Xóa sản phẩm này khỏi hệ thống?')) return
-                            await supabase.from('inventory').delete().eq('id', item.id)
-                            fetchInventory()
-                          }} className="text-red-400 hover:text-red-700" title="Xóa"><Trash2 size={18} /></button>
-                        </div>
-                      </td>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F4F6F9] border-b border-[#CBD5E1] text-[#0B132B] uppercase tracking-wider text-[10px]">
+                    <tr>
+                      <th className="p-4">Ảnh</th>
+                      <th className="p-4">Sản phẩm</th>
+                      <th className="p-4 text-center">Tồn kho</th>
+                      <th className="p-4 text-right">Giá bán</th>
+                      <th className="p-4 text-center">Thao tác</th>
                     </tr>
-                  ))}
-                  {filteredInventory.length === 0 && (
-                    <tr><td colSpan={5} className="p-8 text-center text-gray-400">Không tìm thấy sản phẩm nào.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          /* TAB 2: LỊCH SỬ NHẬP HÀNG (LUỒNG IN) */
-          <div className="lg:col-span-2 bg-white rounded-lg shadow-sm border overflow-hidden">
-            <div className="p-4 bg-gray-50 border-b flex items-center justify-between gap-4">
-              <span className="font-semibold text-gray-700 flex items-center gap-2">
-                <History size={18} className="text-blue-600" /> Nhật ký các lần nhập hàng
-              </span>
-              <div className="relative w-72">
-                <Search size={16} className="absolute left-3 top-2.5 text-gray-400" />
-                <input 
-                  type="text" 
-                  placeholder="Tìm lịch sử nhập, ghi chú..." 
-                  className="pl-9 p-2 border rounded w-full text-sm"
-                  value={receiptSearch}
-                  onChange={e => setReceiptSearch(e.target.value)}
-                />
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredInventory.map((item) => (
+                      <tr key={item.id} className="hover:bg-[#F4F6F9] transition-colors">
+                        <td className="p-4">
+                          {item.hinh_anh ? (
+                            <img src={item.hinh_anh} alt="áo" className="w-12 h-12 object-cover rounded-xl cursor-pointer border border-[#CBD5E1] shadow-sm hover:scale-105 transition-transform" onClick={() => setEnlargedImage(item.hinh_anh)} />
+                          ) : (
+                            <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 border border-[#CBD5E1]"><ImageIcon size={18} /></div>
+                          )}
+                        </td>
+                        <td className="p-4 font-medium text-[#0B132B]">
+                          <div className="font-bold text-[#0B132B]">{item.ten_ao}</div>
+                          <span className="inline-block mt-1 text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">Size: {item.size}</span>
+                        </td>
+                        <td className="p-4 text-center font-black text-sm text-[#0B132B]">{item.so_luong}</td>
+                        <td className="p-4 text-right font-extrabold text-[#1E3A8A] text-sm">{Number(item.gia_ban).toLocaleString('vi-VN')} đ</td>
+                        <td className="p-4 text-center">
+                          <div className="flex items-center justify-center gap-3">
+                            <button onClick={() => handleEditClick(item)} className="p-2 bg-blue-50 text-[#2563EB] hover:bg-blue-100 rounded-lg transition-colors" title="Chỉnh sửa"><Edit size={16} /></button>
+                            <button onClick={async () => {
+                              if (!confirm('Xóa sản phẩm này khỏi hệ thống?')) return
+                              await supabase.from('inventory').delete().eq('id', item.id)
+                              fetchInventory()
+                            }} className="p-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-colors" title="Xóa"><Trash2 size={16} /></button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredInventory.length === 0 && (
+                      <tr><td colSpan={5} className="p-12 text-center text-slate-400 font-medium">Không tìm thấy sản phẩm nào trong kho.</td></tr>
+                    )}
+                  </tbody>
+                </table>
               </div>
-            </div>
-            <div className="overflow-x-auto max-h-[650px]">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-gray-100 border-b">
-                  <tr>
-                    <th className="p-3">Thời gian nhập</th>
-                    <th className="p-3">Tên áo / Size</th>
-                    <th className="p-3 text-center">SL Nhập</th>
-                    <th className="p-3 text-right">Giá vốn nhập</th>
-                    <th className="p-3">Ghi chú</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filteredReceipts.map((rec) => (
-                    <tr key={rec.id} className="hover:bg-gray-50">
-                      <td className="p-3 text-xs text-gray-500">
-                        {new Date(rec.created_at).toLocaleDateString('vi-VN')} {new Date(rec.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                      </td>
-                      <td className="p-3 font-medium">
-                        <div>{rec.ten_ao}</div>
-                        <span className="text-xs text-blue-600 font-bold">Size: {rec.size}</span>
-                      </td>
-                      <td className="p-3 text-center font-bold text-green-700">+{rec.so_luong_nhap}</td>
-                      <td className="p-3 text-right text-gray-700">{Number(rec.gia_nhap).toLocaleString('vi-VN')} đ</td>
-                      <td className="p-3 text-xs text-gray-500 italic">{rec.ghi_chu || 'Nhập kho'}</td>
+            </>
+          ) : (
+            <>
+              <div className="p-4 bg-[#F4F6F9] border-b border-[#CBD5E1] flex items-center justify-between gap-4">
+                <span className="font-bold text-[#0B132B] text-xs uppercase tracking-wider flex items-center gap-2 font-sans">
+                  <History size={16} className="text-[#2563EB]" /> Nhật ký các lần nhập hàng ({filteredReceipts.length} bản ghi)
+                </span>
+                <div className="relative w-72">
+                  <Search size={15} className="absolute left-3.5 top-3 text-slate-400" />
+                  <input 
+                    type="text" 
+                    placeholder="Tìm lịch sử nhập, ghi chú..." 
+                    className="w-full pl-10 pr-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#2563EB] shadow-sm font-medium transition-all"
+                    value={receiptSearch}
+                    onChange={e => setReceiptSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F4F6F9] border-b border-[#CBD5E1] text-[#0B132B] uppercase tracking-wider text-[10px]">
+                    <tr>
+                      <th className="p-4">Thời gian nhập</th>
+                      <th className="p-4">Sản phẩm & Size</th>
+                      <th className="p-4 text-center">SL Nhập</th>
+                      <th className="p-4 text-right">Giá vốn</th>
+                      <th className="p-4">Ghi chú</th>
                     </tr>
-                  ))}
-                  {filteredReceipts.length === 0 && (
-                    <tr><td colSpan={5} className="p-8 text-center text-gray-400">Không có bản ghi nhập hàng nào.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredReceipts.map((rec) => (
+                      <tr key={rec.id} className="hover:bg-[#F4F6F9] transition-colors">
+                        <td className="p-4 text-slate-500 font-medium">
+                          {new Date(rec.created_at).toLocaleDateString('vi-VN')} {new Date(rec.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                        </td>
+                        <td className="p-4 font-medium text-[#0B132B]">
+                          <div className="font-bold">{rec.ten_ao}</div>
+                          <span className="inline-block mt-1 text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">Size: {rec.size}</span>
+                        </td>
+                        <td className="p-4 text-center font-black text-[#1E3A8A] text-sm">+{rec.so_luong_nhap}</td>
+                        <td className="p-4 text-right font-semibold text-slate-700">{Number(rec.gia_nhap).toLocaleString('vi-VN')} đ</td>
+                        <td className="p-4 text-slate-500 italic">{rec.ghi_chu || 'Nhập kho'}</td>
+                      </tr>
+                    ))}
+                    {filteredReceipts.length === 0 && (
+                      <tr><td colSpan={5} className="p-12 text-center text-slate-400 font-medium">Không có bản ghi nhập hàng nào.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+
       </div>
     </div>
   )
