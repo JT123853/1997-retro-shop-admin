@@ -19,7 +19,9 @@ export default function DashboardPage() {
 
   const [leadTime, setLeadTime] = useState<number>(7)
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedAuditItem, setSelectedAuditItem] = useState<any | null>(null)
+  const [selectedAuditId, setSelectedAuditId] = useState<string | null>(null)
+  const [reconcileNote, setReconcileNote] = useState('')
+  const [reconciling, setReconciling] = useState(false)
 
   useEffect(() => {
     fetchDashboardData()
@@ -66,8 +68,13 @@ export default function DashboardPage() {
 
   // TÍNH TOÁN METRICS CHO TỪNG SẢN PHẨM
   const productMetrics = inventory.map(item => {
-    const itemSales = validSales.filter(s => s.inventory_id === item.id)
-    const totalSold = itemSales.reduce((acc, s) => acc + s.so_luong_ban, 0)
+    const itemIdStr = String(item.id)
+    const itemSales = validSales.filter(s => String(s.inventory_id) === itemIdStr)
+    const allTimeItemSales = sales.filter(s => s.trang_thai_don !== 'BI_BOM' && String(s.inventory_id) === itemIdStr)
+    const bomItemSales = sales.filter(s => s.trang_thai_don === 'BI_BOM' && String(s.inventory_id) === itemIdStr)
+
+    const totalSold = itemSales.reduce((acc, s) => acc + Number(s.so_luong_ban), 0)
+    const allTimeSold = allTimeItemSales.reduce((acc, s) => acc + Number(s.so_luong_ban), 0)
     const revenue = itemSales.reduce((acc, s) => acc + Number(s.tong_tien), 0)
     const cogs = totalSold * Number(item.gia_nhap)
     const grossProfit = revenue - cogs
@@ -75,11 +82,19 @@ export default function DashboardPage() {
     const currentStock = Number(item.so_luong)
     const holdingValue = currentStock * Number(item.gia_nhap)
     
-    const itemReceipts = receipts.filter(r => r.inventory_id === String(item.id))
-    const totalInFromReceipts = itemReceipts.reduce((acc, r) => acc + Number(r.so_luong_nhap), 0)
-    const totalInflow = totalInFromReceipts > 0 ? totalInFromReceipts : (currentStock + totalSold)
+    const itemReceipts = receipts.filter(r => String(r.inventory_id) === itemIdStr)
+    const hasReceipts = itemReceipts.length > 0
+    const grossIn = itemReceipts
+      .filter(r => Number(r.so_luong_nhap) > 0)
+      .reduce((acc, r) => acc + Number(r.so_luong_nhap), 0)
+    const adjustedOut = itemReceipts
+      .filter(r => Number(r.so_luong_nhap) < 0)
+      .reduce((acc, r) => acc + Number(r.so_luong_nhap), 0) // số âm hoặc 0
+    const netInFromReceipts = grossIn + adjustedOut
+    const totalInflow = hasReceipts ? Math.max(netInFromReceipts, 0) : (currentStock + allTimeSold)
     
-    const str = totalInflow > 0 ? (totalSold / totalInflow) * 100 : 0
+    const strBase = totalInflow > 0 ? totalInflow : (currentStock + totalSold)
+    const str = strBase > 0 ? (totalSold / strBase) * 100 : 0
     const gmroi = holdingValue > 0 ? (grossProfit / holdingValue) : (totalSold > 0 ? 999 : 0)
 
     const velocityDaily = totalSold / effectiveDays
@@ -93,6 +108,7 @@ export default function DashboardPage() {
     return {
       ...item,
       totalSold,
+      allTimeSold,
       revenue,
       grossProfit,
       holdingValue,
@@ -103,10 +119,45 @@ export default function DashboardPage() {
       rop,
       ropStatus,
       totalInflow,
+      hasReceipts,
+      grossIn,
+      adjustedOut,
+      netInFromReceipts,
       salesList: itemSales,
+      allTimeSalesList: allTimeItemSales,
+      bomSalesList: bomItemSales,
       receiptList: itemReceipts
     }
   })
+
+  const selectedAuditItem = selectedAuditId
+    ? productMetrics.find(p => String(p.id) === String(selectedAuditId)) || null
+    : null
+
+  const handleReconcileGap = async (item: any, diffStock: number) => {
+    if (diffStock === 0) return
+    setReconciling(true)
+    const noteText = reconcileNote.trim() || (
+      diffStock < 0
+        ? `Bù lịch sử xóa/giảm kho thủ công (${diffStock} áo)`
+        : `Bù lịch sử nhập thêm thủ công (+${diffStock} áo)`
+    )
+    const { error } = await supabase.from('inventory_receipts').insert([{
+      inventory_id: item.id,
+      ten_ao: item.ten_ao,
+      size: item.size,
+      so_luong_nhap: diffStock,
+      gia_nhap: Number(item.gia_nhap) || 0,
+      ghi_chu: `[Bù đối soát] ${noteText}`
+    }])
+    setReconciling(false)
+    if (error) {
+      alert('Không thể ghi nhận bù đối soát: ' + error.message)
+      return
+    }
+    setReconcileNote('')
+    await fetchDashboardData()
+  }
 
   const topProducts = [...productMetrics].filter(p => p.totalSold > 0).sort((a, b) => b.totalSold - a.totalSold).slice(0, 5)
   const ropAlerts = [...productMetrics].filter(p => p.ropStatus !== 'SAFE').sort((a, b) => a.so_luong - b.so_luong)
@@ -339,7 +390,7 @@ export default function DashboardPage() {
               {filteredMetrics.map(item => (
                 <tr 
                   key={item.id} 
-                  onClick={() => setSelectedAuditItem(item)}
+                  onClick={() => { setSelectedAuditId(String(item.id)); setReconcileNote('') }}
                   className="hover:bg-blue-50/50 cursor-pointer transition-colors group"
                 >
                   <td className="p-4">
@@ -381,10 +432,13 @@ export default function DashboardPage() {
 
       {/* MODAL ĐỐI SOÁT IN - OUT */}
       {selectedAuditItem && (() => {
-        const totalIn = selectedAuditItem.receiptList.reduce((acc: number, r: any) => acc + Number(r.so_luong_nhap), 0) || selectedAuditItem.totalInflow
-        const totalOut = selectedAuditItem.totalSold
-        const actualStock = selectedAuditItem.so_luong
-        const theoreticalStock = totalIn - totalOut
+        const grossIn = selectedAuditItem.hasReceipts ? selectedAuditItem.grossIn : (Number(selectedAuditItem.so_luong) + selectedAuditItem.allTimeSold)
+        const adjustedOut = selectedAuditItem.adjustedOut // số âm hoặc 0
+        const netIn = selectedAuditItem.hasReceipts ? selectedAuditItem.netInFromReceipts : grossIn
+        const totalOut = selectedAuditItem.allTimeSold
+        const actualStock = Number(selectedAuditItem.so_luong)
+        const theoreticalStock = netIn - totalOut
+        const diffStock = actualStock - theoreticalStock
         const isMatched = theoreticalStock === actualStock
 
         return (
@@ -393,21 +447,30 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between border-b border-[#CBD5E1] pb-4">
                 <div>
                   <span className="text-[10px] font-black bg-blue-50 text-[#2563EB] border border-blue-200 px-3 py-1 rounded-full uppercase tracking-wider">
-                    BÁO CÁO ĐỐI SOÁT LUỒNG IN - OUT
+                    BÁO CÁO ĐỐI SOÁT LUỒNG IN - OUT (TOÀN THỜI GIAN)
                   </span>
                   <h3 className="text-xl font-black text-[#0B132B] mt-2">
                     {selectedAuditItem.ten_ao} <span className="text-[#2563EB]">(Size: {selectedAuditItem.size})</span>
                   </h3>
+                  {timeRange !== 'all' && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Đối soát tồn kho luôn tính trên toàn bộ lịch sử Nhập/Sửa/Xóa và Bán để đảm bảo khớp số kho hiện tại.
+                    </p>
+                  )}
                 </div>
-                <button onClick={() => setSelectedAuditItem(null)} className="p-2.5 hover:bg-[#F4F6F9] rounded-full text-slate-400 hover:text-slate-700 transition-colors">
+                <button onClick={() => setSelectedAuditId(null)} className="p-2.5 hover:bg-[#F4F6F9] rounded-full text-slate-400 hover:text-slate-700 transition-colors">
                   <X size={22} />
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
                 <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-2xl shadow-sm">
-                  <span className="text-[10px] font-bold text-[#1E3A8A] uppercase tracking-wider">TỔNG NHẬP VÀO (IN)</span>
-                  <div className="text-2xl font-black text-[#1E3A8A] mt-1">{totalIn} áo</div>
+                  <span className="text-[10px] font-bold text-[#1E3A8A] uppercase tracking-wider">TỔNG NHẬP (+)</span>
+                  <div className="text-2xl font-black text-[#1E3A8A] mt-1">+{grossIn} áo</div>
+                </div>
+                <div className={`p-4 border rounded-2xl shadow-sm ${adjustedOut < 0 ? 'bg-red-50/60 border-red-200' : 'bg-[#F4F6F9] border-[#CBD5E1]'}`}>
+                  <span className={`text-[10px] font-bold uppercase tracking-wider ${adjustedOut < 0 ? 'text-red-700' : 'text-slate-500'}`}>ĐIỀU CHỈNH / XÓA</span>
+                  <div className={`text-2xl font-black mt-1 ${adjustedOut < 0 ? 'text-red-600' : 'text-slate-500'}`}>{adjustedOut} áo</div>
                 </div>
                 <div className="p-4 bg-indigo-50/60 border border-indigo-200 rounded-2xl shadow-sm">
                   <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider">TỔNG XUẤT BÁN (OUT)</span>
@@ -419,45 +482,100 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className={`p-4 rounded-2xl border text-xs flex items-center gap-3 ${isMatched ? 'bg-blue-50/80 border-blue-200 text-blue-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
-                {isMatched ? (
-                  <>
-                    <CheckCircle2 size={18} className="text-[#2563EB] shrink-0" />
-                    <span><b>Logic khớp 100%:</b> Nhập ({totalIn}) - Bán ({totalOut}) = Tồn kho ({actualStock} áo).</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle size={18} className="text-amber-600 shrink-0" />
-                    <span><b>Lệch đối soát:</b> Nhập ({totalIn}) - Bán ({totalOut}) = {theoreticalStock} áo, kho hiện tại có {actualStock} áo. Hãy kiểm tra các lần sửa kho thủ công.</span>
-                  </>
+              <div className={`p-4 rounded-2xl border text-xs space-y-3 ${isMatched ? 'bg-blue-50/80 border-blue-200 text-blue-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                <div className="flex items-center gap-3">
+                  {isMatched ? (
+                    <>
+                      <CheckCircle2 size={18} className="text-[#2563EB] shrink-0" />
+                      <span>
+                        <b>Logic khớp 100%:</b> Nhập (+{grossIn}){adjustedOut !== 0 ? ` + Điều chỉnh/Xóa (${adjustedOut})` : ''} - Bán ({totalOut}) = Tồn kho (<b>{actualStock} áo</b>).
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={18} className="text-amber-600 shrink-0" />
+                      <span>
+                        <b>Lệch đối soát ({diffStock > 0 ? `+${diffStock}` : diffStock} áo):</b> Nhập (+{grossIn}){adjustedOut !== 0 ? ` + Điều chỉnh/Xóa (${adjustedOut})` : ''} - Bán ({totalOut}) = <b>{theoreticalStock} áo</b>, nhưng kho thực tế có <b>{actualStock} áo</b>. (Thường do lần giảm/xóa tồn kho trước đây chưa được ghi log).
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {!isMatched && (
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-amber-200/80">
+                    <input
+                      type="text"
+                      placeholder={diffStock < 0 ? `Nhập lý do bù lịch sử xóa/giảm (${diffStock} áo)...` : `Nhập lý do bù lịch sử nhập thêm (+${diffStock} áo)...`}
+                      className="flex-1 bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs text-[#0B132B] placeholder-slate-400 focus:outline-none focus:border-amber-500"
+                      value={reconcileNote}
+                      onChange={e => setReconcileNote(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      disabled={reconciling}
+                      onClick={() => handleReconcileGap(selectedAuditItem, diffStock)}
+                      className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white font-bold rounded-xl text-xs whitespace-nowrap shadow-sm transition-colors"
+                    >
+                      {reconciling ? 'Đang ghi nhận...' : `Ghi nhận bù (${diffStock > 0 ? `+${diffStock}` : diffStock} áo)`}
+                    </button>
+                  </div>
                 )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="border border-[#CBD5E1] rounded-2xl p-4 space-y-3 bg-[#F4F6F9]">
-                  <h4 className="font-bold text-xs text-[#0B132B] flex items-center gap-2 border-b border-[#CBD5E1] pb-2.5 uppercase tracking-wider">
-                    <ArrowDownRight size={16} className="text-[#2563EB]" /> Lịch sử Nhập hàng (Luồng In)
+                  <h4 className="font-bold text-xs text-[#0B132B] flex items-center justify-between border-b border-[#CBD5E1] pb-2.5 uppercase tracking-wider">
+                    <span className="flex items-center gap-2">
+                      <ArrowDownRight size={16} className="text-[#2563EB]" /> Biến động Kho (Nhập / Sửa / Xóa)
+                    </span>
+                    <span className="text-[10px] font-semibold text-slate-400">{selectedAuditItem.receiptList.length} log</span>
                   </h4>
                   <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {selectedAuditItem.receiptList.map((r: any) => (
-                      <div key={r.id} className="p-3 bg-white border border-[#CBD5E1] rounded-xl text-xs space-y-1 shadow-sm">
-                        <div className="flex justify-between font-bold">
-                          <span className="text-[#2563EB] text-xs">+{r.so_luong_nhap} áo nhập</span>
-                          <span className="text-slate-400 text-[11px]">{new Date(r.created_at).toLocaleDateString('vi-VN')}</span>
+                    {selectedAuditItem.receiptList.map((r: any) => {
+                      const qty = Number(r.so_luong_nhap) || 0
+                      const isPositive = qty > 0
+                      const isNegative = qty < 0
+                      return (
+                        <div
+                          key={r.id}
+                          className={`p-3 bg-white border rounded-xl text-xs space-y-1 shadow-sm ${
+                            isNegative ? 'border-red-200 bg-red-50/20' : isPositive ? 'border-[#CBD5E1]' : 'border-amber-200 bg-amber-50/20'
+                          }`}
+                        >
+                          <div className="flex justify-between items-center font-bold gap-2">
+                            {isPositive ? (
+                              <span className="text-[#2563EB] text-xs">+{qty} áo nhập</span>
+                            ) : isNegative ? (
+                              <span className="text-red-600 text-xs">{qty} áo giảm / xóa kho</span>
+                            ) : (
+                              <span className="text-amber-700 text-xs">Sửa thông tin SKU</span>
+                            )}
+                            <span className="text-slate-400 text-[11px] whitespace-nowrap">
+                              {new Date(r.created_at).toLocaleDateString('vi-VN')} {new Date(r.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                          <div className="text-slate-600">Giá vốn: {Number(r.gia_nhap).toLocaleString('vi-VN')} đ</div>
+                          <div className="text-slate-500 italic text-[11px]">📝 {r.ghi_chu || 'Nhập kho'}</div>
                         </div>
-                        <div className="text-slate-600">Giá vốn: {Number(r.gia_nhap).toLocaleString('vi-VN')} đ</div>
-                        <div className="text-slate-400 italic text-[11px]">📝 {r.ghi_chu || 'Nhập kho'}</div>
-                      </div>
-                    ))}
+                      )
+                    })}
+                    {selectedAuditItem.receiptList.length === 0 && (
+                      <div className="p-6 text-center text-slate-400 text-xs italic">Chưa có lịch sử biến động kho.</div>
+                    )}
                   </div>
                 </div>
 
                 <div className="border border-[#CBD5E1] rounded-2xl p-4 space-y-3 bg-[#F4F6F9]">
-                  <h4 className="font-bold text-xs text-[#0B132B] flex items-center gap-2 border-b border-[#CBD5E1] pb-2.5 uppercase tracking-wider">
-                    <ArrowUpRight size={16} className="text-indigo-600" /> Lịch sử Bán hàng (Luồng Out)
+                  <h4 className="font-bold text-xs text-[#0B132B] flex items-center justify-between border-b border-[#CBD5E1] pb-2.5 uppercase tracking-wider">
+                    <span className="flex items-center gap-2">
+                      <ArrowUpRight size={16} className="text-indigo-600" /> Lịch sử Bán hàng (Luồng Out)
+                    </span>
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {selectedAuditItem.allTimeSalesList.length} giao dịch{selectedAuditItem.bomSalesList.length > 0 ? ` • ${selectedAuditItem.bomSalesList.length} bom` : ''}
+                    </span>
                   </h4>
                   <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {selectedAuditItem.salesList.map((s: any) => (
+                    {selectedAuditItem.allTimeSalesList.map((s: any) => (
                       <div key={s.id} className="p-3 bg-white border border-[#CBD5E1] rounded-xl text-xs space-y-1 shadow-sm">
                         <div className="flex justify-between font-bold">
                           <span className="text-[#2563EB]">{s.ma_don_hang}</span>
@@ -470,13 +588,16 @@ export default function DashboardPage() {
                         <div className="text-[10px] text-slate-400">Thu ngân: {s.ten_nhan_vien || 'Admin'}</div>
                       </div>
                     ))}
+                    {selectedAuditItem.allTimeSalesList.length === 0 && (
+                      <div className="p-6 text-center text-slate-400 text-xs italic">Chưa có giao dịch xuất bán.</div>
+                    )}
                   </div>
                 </div>
               </div>
 
               <div className="text-right border-t border-[#CBD5E1] pt-4">
                 <button 
-                  onClick={() => setSelectedAuditItem(null)} 
+                  onClick={() => setSelectedAuditId(null)} 
                   className="px-6 py-2.5 bg-[#0B132B] hover:bg-slate-800 text-white font-bold rounded-xl text-xs shadow-md transition-all"
                 >
                   Đóng báo cáo

@@ -67,26 +67,65 @@ export default function InventoryPage() {
 
     if (isEditing && editId) {
       const oldItem = inventory.find(i => i.id === editId)
-      const diff = Number(formData.so_luong) - (oldItem?.so_luong || 0)
+      const oldQty = Number(oldItem?.so_luong || 0)
+      const newQty = Number(formData.so_luong)
+      const diff = newQty - oldQty
 
-      await supabase.from('inventory').update({
+      const { error: updateError } = await supabase.from('inventory').update({
         ten_ao: formData.ten_ao,
         size: formData.size,
-        so_luong: Number(formData.so_luong),
+        so_luong: newQty,
         gia_nhap: Number(formData.gia_nhap),
         gia_ban: Number(formData.gia_ban),
         hinh_anh: finalImageUrl
       }).eq('id', editId)
 
+      if (updateError) {
+        alert('Lỗi cập nhật sản phẩm: ' + updateError.message)
+        setUploading(false)
+        return
+      }
+
+      // Kiểm tra các thay đổi thông tin để ghi log đầy đủ (nhập thêm / giảm kho / sửa thông tin)
+      const changes: string[] = []
+      if (oldItem) {
+        if (oldItem.ten_ao !== formData.ten_ao) changes.push(`Tên: "${oldItem.ten_ao}" → "${formData.ten_ao}"`)
+        if (oldItem.size !== formData.size) changes.push(`Size: ${oldItem.size} → ${formData.size}`)
+        if (Number(oldItem.gia_nhap) !== Number(formData.gia_nhap)) {
+          changes.push(`Giá nhập: ${Number(oldItem.gia_nhap).toLocaleString('vi-VN')}đ → ${Number(formData.gia_nhap).toLocaleString('vi-VN')}đ`)
+        }
+        if (Number(oldItem.gia_ban) !== Number(formData.gia_ban)) {
+          changes.push(`Giá bán: ${Number(oldItem.gia_ban).toLocaleString('vi-VN')}đ → ${Number(formData.gia_ban).toLocaleString('vi-VN')}đ`)
+        }
+      }
+
+      const customNote = formData.ghi_chu_nhap.trim()
+      let receiptNote = ''
+      let shouldLogReceipt = false
+
       if (diff > 0) {
-        await supabase.from('inventory_receipts').insert([{
+        shouldLogReceipt = true
+        receiptNote = `[Nhập thêm] ${customNote || 'Cập nhật bổ sung / Bù hàng NCC'}${changes.length ? ` (${changes.join('; ')})` : ''}`
+      } else if (diff < 0) {
+        shouldLogReceipt = true
+        receiptNote = `[Giảm/Xóa kho] ${customNote || `Điều chỉnh giảm tồn từ ${oldQty} → ${newQty} áo`}${changes.length ? ` (${changes.join('; ')})` : ''}`
+      } else if (changes.length > 0 || customNote) {
+        shouldLogReceipt = true
+        receiptNote = `[Sửa thông tin] ${[...changes, customNote].filter(Boolean).join(' • ')}`
+      }
+
+      if (shouldLogReceipt) {
+        const { error: recError } = await supabase.from('inventory_receipts').insert([{
           inventory_id: editId,
           ten_ao: formData.ten_ao,
           size: formData.size,
           so_luong_nhap: diff,
           gia_nhap: Number(formData.gia_nhap),
-          ghi_chu: formData.ghi_chu_nhap || 'Cập nhật điều chỉnh / Bù hàng NCC'
+          ghi_chu: receiptNote
         }])
+        if (recError) {
+          alert('Đã cập nhật kho nhưng không thể ghi lịch sử biến động: ' + recError.message)
+        }
       }
 
       alert('Cập nhật thành công!')
@@ -102,16 +141,26 @@ export default function InventoryPage() {
         hinh_anh: finalImageUrl
       }]).select().single()
 
-      if (!error && newInv) {
-        await supabase.from('inventory_receipts').insert([{
+      if (error) {
+        alert('Lỗi nhập sản phẩm mới: ' + error.message)
+        setUploading(false)
+        return
+      }
+
+      if (newInv) {
+        const { error: recError } = await supabase.from('inventory_receipts').insert([{
           inventory_id: newInv.id,
           ten_ao: formData.ten_ao,
           size: formData.size,
           so_luong_nhap: Number(formData.so_luong),
           gia_nhap: Number(formData.gia_nhap),
-          ghi_chu: formData.ghi_chu_nhap || 'Lô hàng mới nhập'
+          ghi_chu: formData.ghi_chu_nhap.trim() || 'Lô hàng mới nhập'
         }])
-        alert('Nhập sản phẩm mới thành công!')
+        if (recError) {
+          alert('Đã thêm sản phẩm nhưng không thể ghi lịch sử nhập: ' + recError.message)
+        } else {
+          alert('Nhập sản phẩm mới thành công!')
+        }
       }
     }
 
@@ -134,6 +183,32 @@ export default function InventoryPage() {
     setSelectedFile(null)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  const handleDeleteItem = async (item: any) => {
+    const reason = prompt(`Xác nhận xóa "${item.ten_ao} (Size ${item.size})" khỏi kho?\nNhập lý do xóa (tùy chọn):`, 'Xóa sản phẩm khỏi danh mục kho')
+    if (reason === null) return
+
+    const qtyBeforeDelete = Number(item.so_luong) || 0
+    await supabase.from('inventory_receipts').insert([{
+      inventory_id: item.id,
+      ten_ao: item.ten_ao,
+      size: item.size,
+      so_luong_nhap: -qtyBeforeDelete,
+      gia_nhap: Number(item.gia_nhap) || 0,
+      ghi_chu: `[Xóa SKU] ${reason.trim() || 'Xóa sản phẩm khỏi kho'} (tồn trước xóa: ${qtyBeforeDelete} áo)`
+    }])
+
+    const { error } = await supabase.from('inventory').delete().eq('id', item.id)
+    if (error) {
+      alert('Không thể xóa sản phẩm (có thể sản phẩm đã phát sinh đơn hàng): ' + error.message)
+      return
+    }
+    fetchInventory()
+    fetchReceipts()
+  }
+
+  const editingOldItem = isEditing && editId ? inventory.find(i => i.id === editId) : null
+  const editingQtyDiff = editingOldItem ? Number(formData.so_luong) - Number(editingOldItem.so_luong || 0) : 0
 
   const filteredInventory = inventory.filter(i => 
     i.ten_ao.toLowerCase().includes(inventorySearch.toLowerCase()) || 
@@ -250,8 +325,24 @@ export default function InventoryPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">Ghi chú đợt nhập (Lý do bù / Nhà cung cấp)</label>
-              <input type="text" className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-2.5 text-xs font-medium focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all" placeholder="VD: NCC bù áo lỗi đợt 1..." value={formData.ghi_chu_nhap} onChange={e => setFormData({...formData, ghi_chu_nhap: e.target.value})} />
+              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+                {isEditing ? 'Lý do thay đổi (Nhập thêm / Giảm kho / Sửa thông tin)' : 'Ghi chú đợt nhập (Nhà cung cấp / Lô hàng)'}
+              </label>
+              {isEditing && editingOldItem && (
+                <div className={`mb-2 px-3 py-2 rounded-xl text-[11px] font-bold border flex items-center justify-between ${
+                  editingQtyDiff > 0
+                    ? 'bg-blue-50 text-[#1E3A8A] border-blue-200'
+                    : editingQtyDiff < 0
+                      ? 'bg-red-50 text-red-700 border-red-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}>
+                  <span>Tồn kho: {editingOldItem.so_luong} → {formData.so_luong} áo</span>
+                  <span>
+                    {editingQtyDiff > 0 ? `+${editingQtyDiff} nhập thêm` : editingQtyDiff < 0 ? `${editingQtyDiff} giảm/xóa kho` : 'Không đổi SL'}
+                  </span>
+                </div>
+              )}
+              <input type="text" className="w-full bg-[#F4F6F9] border border-[#CBD5E1] rounded-xl p-2.5 text-xs font-medium focus:bg-white focus:outline-none focus:border-[#1E3A8A] transition-all" placeholder={isEditing ? 'VD: Áo lỗi bỏ kho, bù hàng NCC, cập nhật giá...' : 'VD: Lô hàng mới nhập đợt 1...'} value={formData.ghi_chu_nhap} onChange={e => setFormData({...formData, ghi_chu_nhap: e.target.value})} />
             </div>
 
             <div className="flex gap-2 pt-2">
@@ -312,11 +403,7 @@ export default function InventoryPage() {
                         <td className="p-4 text-center">
                           <div className="flex items-center justify-center gap-3">
                             <button onClick={() => handleEditClick(item)} className="p-2 bg-blue-50 text-[#2563EB] hover:bg-blue-100 rounded-lg transition-colors" title="Chỉnh sửa"><Edit size={16} /></button>
-                            <button onClick={async () => {
-                              if (!confirm('Xóa sản phẩm này khỏi hệ thống?')) return
-                              await supabase.from('inventory').delete().eq('id', item.id)
-                              fetchInventory()
-                            }} className="p-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-colors" title="Xóa"><Trash2 size={16} /></button>
+                            <button onClick={() => handleDeleteItem(item)} className="p-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-colors" title="Xóa"><Trash2 size={16} /></button>
                           </div>
                         </td>
                       </tr>
@@ -349,28 +436,45 @@ export default function InventoryPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F4F6F9] border-b border-[#CBD5E1] text-[#0B132B] uppercase tracking-wider text-[10px]">
                     <tr>
-                      <th className="p-4">Thời gian nhập</th>
+                      <th className="p-4">Thời gian</th>
                       <th className="p-4">Sản phẩm & Size</th>
-                      <th className="p-4 text-center">SL Nhập</th>
+                      <th className="p-4 text-center">Biến động SL</th>
                       <th className="p-4 text-right">Giá vốn</th>
                       <th className="p-4">Ghi chú</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredReceipts.map((rec) => (
-                      <tr key={rec.id} className="hover:bg-[#F4F6F9] transition-colors">
-                        <td className="p-4 text-slate-500 font-medium">
-                          {new Date(rec.created_at).toLocaleDateString('vi-VN')} {new Date(rec.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-                        </td>
-                        <td className="p-4 font-medium text-[#0B132B]">
-                          <div className="font-bold">{rec.ten_ao}</div>
-                          <span className="inline-block mt-1 text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">Size: {rec.size}</span>
-                        </td>
-                        <td className="p-4 text-center font-black text-[#1E3A8A] text-sm">+{rec.so_luong_nhap}</td>
-                        <td className="p-4 text-right font-semibold text-slate-700">{Number(rec.gia_nhap).toLocaleString('vi-VN')} đ</td>
-                        <td className="p-4 text-slate-500 italic">{rec.ghi_chu || 'Nhập kho'}</td>
-                      </tr>
-                    ))}
+                    {filteredReceipts.map((rec) => {
+                      const qty = Number(rec.so_luong_nhap) || 0
+                      return (
+                        <tr key={rec.id} className="hover:bg-[#F4F6F9] transition-colors">
+                          <td className="p-4 text-slate-500 font-medium whitespace-nowrap">
+                            {new Date(rec.created_at).toLocaleDateString('vi-VN')} {new Date(rec.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                          </td>
+                          <td className="p-4 font-medium text-[#0B132B]">
+                            <div className="font-bold">{rec.ten_ao}</div>
+                            <span className="inline-block mt-1 text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">Size: {rec.size}</span>
+                          </td>
+                          <td className="p-4 text-center">
+                            {qty > 0 ? (
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-blue-50 text-[#1E3A8A] border border-blue-200 font-black text-xs">
+                                +{qty}
+                              </span>
+                            ) : qty < 0 ? (
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-red-50 text-red-600 border border-red-200 font-black text-xs">
+                                {qty}
+                              </span>
+                            ) : (
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-bold text-[11px]">
+                                Sửa
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4 text-right font-semibold text-slate-700 whitespace-nowrap">{Number(rec.gia_nhap).toLocaleString('vi-VN')} đ</td>
+                          <td className="p-4 text-slate-500 italic">{rec.ghi_chu || 'Nhập kho'}</td>
+                        </tr>
+                      )
+                    })}
                     {filteredReceipts.length === 0 && (
                       <tr><td colSpan={5} className="p-12 text-center text-slate-400 font-medium">Không có bản ghi nhập hàng nào.</td></tr>
                     )}

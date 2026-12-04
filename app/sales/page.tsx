@@ -1,8 +1,47 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
-import { ShoppingCart, CheckCircle, Printer, RotateCcw, Trash2, Mail, Search, Calendar, Edit3, X, Sparkles, CreditCard, Truck } from 'lucide-react'
+import { ShoppingCart, CheckCircle, Printer, RotateCcw, Trash2, Mail, Search, Calendar, Edit3, X, Sparkles, CreditCard, Truck, Image as ImageIcon, ZoomIn } from 'lucide-react'
+
+const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL']
+const SIZE_TOKENS = new Set(['xs', 's', 'm', 'l', 'xl', 'xxl', '2xl', '3xl'])
+
+const SEARCH_ALIASES: Record<string, string[]> = {
+  barca: ['barca', 'barcelona', 'fcb'],
+  mu: ['mu', 'man utd', 'manchester united', 'man united'],
+  mc: ['mc', 'man city', 'manchester city'],
+  arg: ['arg', 'argentina'],
+  real: ['real', 'real madrid', 'rma'],
+  liv: ['liv', 'liverpool'],
+  ars: ['ars', 'arsenal'],
+  juve: ['juve', 'juventus'],
+  ita: ['ita', 'italy', 'italia'],
+  bra: ['bra', 'brazil', 'brasil'],
+  fra: ['fra', 'france', 'phap'],
+  ger: ['ger', 'germany', 'duc'],
+  esp: ['esp', 'spain', 'tay ban nha'],
+  por: ['por', 'portugal', 'bo dao nha'],
+  eng: ['eng', 'england', 'anh'],
+  ac: ['ac', 'ac milan', 'milan'],
+  inter: ['inter', 'inter milan'],
+  psg: ['psg', 'paris'],
+}
+
+function normalizeSearchText(str: string): string {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim()
+}
+
+function getSizeRank(size: string): number {
+  const idx = SIZE_ORDER.indexOf(String(size || '').toUpperCase().trim())
+  return idx === -1 ? 99 : idx
+}
 
 export default function SalesPage() {
   const [inventory, setInventory] = useState<any[]>([])
@@ -12,8 +51,12 @@ export default function SalesPage() {
   const [cart, setCart] = useState<any[]>([])
 
   const [productSearchTerm, setProductSearchTerm] = useState('')
+  const [selectedSizeFilter, setSelectedSizeFilter] = useState<string>('ALL')
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const [highlightedIdx, setHighlightedIdx] = useState(0)
+  const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   const [searchTerm, setSearchTerm] = useState('')
   const [searchDate, setSearchDate] = useState('')
@@ -62,7 +105,7 @@ export default function SalesPage() {
     const [invRes, custRes, salesRes] = await Promise.all([
       supabase.from('inventory').select('*').gt('so_luong', 0), 
       supabase.from('customers').select('*'),
-      supabase.from('sales').select('*, customers(*), inventory(ten_ao, id, size)').order('ngay_ban', { ascending: false }).limit(200)
+      supabase.from('sales').select('*, customers(*), inventory(ten_ao, id, size, hinh_anh)').order('ngay_ban', { ascending: false }).limit(200)
     ])
     
     if (invRes.data) setInventory(invRes.data)
@@ -118,6 +161,7 @@ export default function SalesPage() {
           inventory_id: product.id, 
           ten_ao: product.ten_ao, 
           size: product.size, 
+          hinh_anh: product.hinh_anh || '',
           gia_ban: Number(product.gia_ban), 
           ton_kho: product.so_luong, 
           so_luong_ban: 1 
@@ -125,13 +169,121 @@ export default function SalesPage() {
       }
     })
     setProductSearchTerm('')
+    setHighlightedIdx(0)
     setIsDropdownOpen(false)
   }
 
-  const filteredInventory = inventory.filter(item => {
-    const query = productSearchTerm.toLowerCase()
-    return item.ten_ao.toLowerCase().includes(query) || item.size.toLowerCase().includes(query)
-  })
+  const availableSizes = useMemo(() => {
+    const counts: Record<string, number> = {}
+    inventory.forEach(item => {
+      const sz = String(item.size || '').toUpperCase().trim()
+      if (!sz) return
+      counts[sz] = (counts[sz] || 0) + 1
+    })
+    return Object.entries(counts)
+      .sort(([a], [b]) => getSizeRank(a) - getSizeRank(b) || a.localeCompare(b))
+  }, [inventory])
+
+  const filteredInventory = useMemo(() => {
+    const normalizedQuery = normalizeSearchText(productSearchTerm)
+    const tokens = normalizedQuery ? normalizedQuery.split(/\s+/).filter(Boolean) : []
+
+    const scored: { item: any; score: number }[] = []
+
+    for (const item of inventory) {
+      const normSize = normalizeSearchText(item.size || '')
+      if (selectedSizeFilter !== 'ALL' && normSize.toUpperCase() !== selectedSizeFilter) {
+        continue
+      }
+
+      const normName = normalizeSearchText(item.ten_ao || '')
+      const normId = normalizeSearchText(String(item.id || ''))
+      const nameWords = normName.split(/[^a-z0-9]+/).filter(Boolean)
+
+      if (tokens.length === 0) {
+        scored.push({ item, score: 0 })
+        continue
+      }
+
+      let score = 0
+      let matchedAll = true
+
+      for (const token of tokens) {
+        let tokenScore = 0
+
+        if (normId === token) {
+          tokenScore = Math.max(tokenScore, 200)
+        } else if (normId.includes(token) && token.length >= 3) {
+          tokenScore = Math.max(tokenScore, 60)
+        }
+
+        if (SIZE_TOKENS.has(token)) {
+          if (normSize === token) {
+            tokenScore = Math.max(tokenScore, 120)
+          } else if (nameWords.includes(token)) {
+            tokenScore = Math.max(tokenScore, 40)
+          } else if (tokens.length === 1 && normName.includes(token)) {
+            tokenScore = Math.max(tokenScore, 15)
+          }
+        } else {
+          const candidates = SEARCH_ALIASES[token] || [token]
+          for (const cand of candidates) {
+            if (normName.startsWith(cand)) {
+              tokenScore = Math.max(tokenScore, 100)
+            } else if (nameWords.includes(cand)) {
+              tokenScore = Math.max(tokenScore, 80)
+            } else if (normName.includes(cand)) {
+              tokenScore = Math.max(tokenScore, 50)
+            } else if (normSize === cand) {
+              tokenScore = Math.max(tokenScore, 70)
+            }
+          }
+        }
+
+        if (tokenScore === 0) {
+          matchedAll = false
+          break
+        }
+        score += tokenScore
+      }
+
+      if (matchedAll) {
+        if (normName.startsWith(normalizedQuery)) score += 90
+        scored.push({ item, score })
+      }
+    }
+
+    return scored
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score
+        const nameCmp = String(a.item.ten_ao || '').localeCompare(String(b.item.ten_ao || ''), 'vi')
+        if (nameCmp !== 0) return nameCmp
+        return getSizeRank(a.item.size) - getSizeRank(b.item.size)
+      })
+      .map(s => s.item)
+  }, [inventory, productSearchTerm, selectedSizeFilter])
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isDropdownOpen && (e.key === 'ArrowDown' || e.key === 'Enter')) {
+      setIsDropdownOpen(true)
+      return
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setHighlightedIdx(prev => (filteredInventory.length > 0 ? (prev + 1) % filteredInventory.length : 0))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setHighlightedIdx(prev => (filteredInventory.length > 0 ? (prev - 1 + filteredInventory.length) % filteredInventory.length : 0))
+    } else if (e.key === 'Enter') {
+      if (isDropdownOpen && filteredInventory.length > 0) {
+        e.preventDefault()
+        const target = filteredInventory[Math.min(highlightedIdx, filteredInventory.length - 1)]
+        if (target) handleSelectProduct(target)
+      }
+    } else if (e.key === 'Escape') {
+      setIsDropdownOpen(false)
+    }
+  }
 
   const subTotal = cart.reduce((acc, item) => acc + (Number(item.gia_ban) * item.so_luong_ban), 0)
   const discountAmount = subTotal * ((Number(formData.khuyen_mai) || 0) / 100)
@@ -392,7 +544,33 @@ export default function SalesPage() {
   })
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8 bg-[#F4F6F9] text-[#0B132B] min-h-screen">
+    <div className="p-8 max-w-7xl mx-auto space-y-8 bg-[#F4F6F9] text-[#0B132B] min-h-screen relative">
+      {/* MODAL PHÓNG TO ẢNH SKU */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 bg-slate-950/80 z-50 flex items-center justify-center p-4 backdrop-blur-md"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div className="relative max-w-2xl w-full flex flex-col items-center" onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPreviewImage(null)}
+              className="absolute -top-11 right-0 text-white hover:text-blue-400 transition-colors"
+              title="Đóng ảnh"
+            >
+              <X size={30} />
+            </button>
+            <img
+              src={previewImage.url}
+              alt={previewImage.title}
+              className="max-h-[82vh] object-contain rounded-2xl shadow-2xl border border-slate-700 bg-white"
+            />
+            <div className="mt-3 px-4 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-bold border border-slate-700">
+              {previewImage.title}
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* Header */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#FFFFFF] p-6 rounded-2xl border border-[#CBD5E1] shadow-sm">
@@ -436,44 +614,180 @@ export default function SalesPage() {
           </div>
           
           {/* TÌM KIẾM SẢN PHẨM NHANH */}
-          <div className="border-t border-[#CBD5E1] pt-4 relative" ref={dropdownRef}>
-            <label className="block text-[11px] font-bold text-[#2563EB] uppercase tracking-wider mb-1.5">🔍 Tìm kiếm và thêm áo nhanh</label>
+          <div className="border-t border-[#CBD5E1] pt-4 relative space-y-2.5" ref={dropdownRef}>
+            <div className="flex items-center justify-between">
+              <label className="block text-[11px] font-bold text-[#2563EB] uppercase tracking-wider">🔍 Tìm kiếm và thêm áo nhanh (SKU)</label>
+              <span className="text-[10px] font-semibold text-slate-400">{inventory.length} SKU còn hàng</span>
+            </div>
+
             <div className="relative">
               <Search size={16} className="absolute left-3.5 top-3 text-slate-400" />
               <input
+                ref={searchInputRef}
                 type="text"
-                placeholder="Gõ tên áo (vd: Argentina, MU, Barca) hoặc Size..."
-                className="w-full border border-blue-300 rounded-xl pl-10 pr-3 py-2.5 text-xs bg-[#F4F6F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-medium transition-all shadow-sm"
+                placeholder='Gõ tên + size (vd: "barca xl", "arg m10", "italy m")...'
+                className="w-full border border-blue-300 rounded-xl pl-10 pr-9 py-2.5 text-xs bg-[#F4F6F9] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-medium transition-all shadow-sm"
                 value={productSearchTerm}
                 onFocus={() => setIsDropdownOpen(true)}
+                onKeyDown={handleSearchKeyDown}
                 onChange={e => {
                   setProductSearchTerm(e.target.value)
+                  setHighlightedIdx(0)
                   setIsDropdownOpen(true)
                 }}
               />
+              {productSearchTerm && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductSearchTerm('')
+                    setHighlightedIdx(0)
+                    searchInputRef.current?.focus()
+                  }}
+                  title="Xóa từ khóa"
+                  className="absolute right-2.5 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-full transition-colors"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
 
-            {isDropdownOpen && (
-              <div className="absolute z-20 mt-1 w-full bg-[#FFFFFF] border border-[#CBD5E1] rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y divide-[#CBD5E1]">
-                {filteredInventory.map(item => (
+            {/* LỌC NHANH THEO SIZE */}
+            {availableSizes.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSizeFilter('ALL')
+                    setHighlightedIdx(0)
+                    setIsDropdownOpen(true)
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                    selectedSizeFilter === 'ALL'
+                      ? 'bg-[#1E3A8A] text-white border-[#1E3A8A] shadow-sm'
+                      : 'bg-[#F4F6F9] text-slate-600 border-[#CBD5E1] hover:border-blue-300 hover:text-[#1E3A8A]'
+                  }`}
+                >
+                  Tất cả ({inventory.length})
+                </button>
+                {availableSizes.map(([size, count]) => (
                   <button
-                    key={item.id}
+                    key={size}
                     type="button"
-                    onClick={() => handleSelectProduct(item)}
-                    className="w-full text-left p-3 hover:bg-[#F4F6F9] flex items-center justify-between text-xs transition-colors"
+                    onClick={() => {
+                      setSelectedSizeFilter(prev => (prev === size ? 'ALL' : size))
+                      setHighlightedIdx(0)
+                      setIsDropdownOpen(true)
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
+                      selectedSizeFilter === size
+                        ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
+                        : 'bg-[#F4F6F9] text-slate-600 border-[#CBD5E1] hover:border-blue-300 hover:text-[#2563EB]'
+                    }`}
                   >
-                    <div>
-                      <div className="font-bold text-[#0B132B]">{item.ten_ao}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        Size: <span className="font-bold text-[#0B132B]">{item.size}</span> | Tồn: <span className="font-bold text-[#2563EB]">{item.so_luong}</span>
-                      </div>
-                    </div>
-                    <span className="font-extrabold text-[#0B132B]">{Number(item.gia_ban).toLocaleString('vi-VN')} đ</span>
+                    {size} <span className="opacity-75">({count})</span>
                   </button>
                 ))}
-                {filteredInventory.length === 0 && (
-                  <div className="p-4 text-center text-xs text-slate-400">Không tìm thấy áo phù hợp</div>
-                )}
+              </div>
+            )}
+
+            {isDropdownOpen && (
+              <div className="absolute z-20 left-0 right-0 mt-1 bg-[#FFFFFF] border border-[#CBD5E1] rounded-xl shadow-2xl overflow-hidden">
+                <div className="px-3 py-1.5 bg-[#F4F6F9] border-b border-[#CBD5E1] flex items-center justify-between text-[10px] text-slate-500 font-semibold">
+                  <span>
+                    Tìm thấy <b className="text-[#0B132B]">{filteredInventory.length}</b> SKU
+                    {selectedSizeFilter !== 'ALL' ? ` (Size ${selectedSizeFilter})` : ''}
+                  </span>
+                  <span className="hidden sm:inline">↑↓ di chuyển • Enter thêm nhanh</span>
+                </div>
+
+                <div className="max-h-80 overflow-y-auto divide-y divide-[#CBD5E1]">
+                  {filteredInventory.map((item, idx) => {
+                    const inCart = cart.find(c => c.inventory_id === item.id)
+                    const isHighlighted = idx === highlightedIdx
+                    const isLowStock = Number(item.so_luong) <= 2
+
+                    return (
+                      <div
+                        key={item.id}
+                        role="button"
+                        tabIndex={-1}
+                        onMouseEnter={() => setHighlightedIdx(idx)}
+                        onClick={() => handleSelectProduct(item)}
+                        className={`w-full text-left p-2.5 flex items-center gap-3 text-xs cursor-pointer transition-colors ${
+                          isHighlighted
+                            ? 'bg-blue-50/90 border-l-4 border-l-[#2563EB]'
+                            : 'hover:bg-[#F4F6F9] border-l-4 border-l-transparent'
+                        }`}
+                      >
+                        {/* ẢNH SKU */}
+                        <div className="relative shrink-0 group/img">
+                          {item.hinh_anh ? (
+                            <>
+                              <img
+                                src={item.hinh_anh}
+                                alt={item.ten_ao}
+                                loading="lazy"
+                                className="w-12 h-12 object-cover rounded-xl border border-[#CBD5E1] bg-slate-100 shadow-sm"
+                              />
+                              <button
+                                type="button"
+                                title="Phóng to xem ảnh áo"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setPreviewImage({ url: item.hinh_anh, title: `${item.ten_ao} — Size ${item.size}` })
+                                }}
+                                className="absolute inset-0 bg-slate-900/45 rounded-xl opacity-0 group-hover/img:opacity-100 flex items-center justify-center text-white transition-opacity"
+                              >
+                                <ZoomIn size={16} />
+                              </button>
+                            </>
+                          ) : (
+                            <div className="w-12 h-12 rounded-xl bg-slate-100 border border-[#CBD5E1] flex items-center justify-center text-slate-400">
+                              <ImageIcon size={18} />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* THÔNG TIN SKU */}
+                        <div className="flex-1 min-w-0">
+                          <div className="font-bold text-[#0B132B] leading-snug line-clamp-2">{item.ten_ao}</div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
+                            <span className="font-extrabold text-[#1E3A8A] bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                              Size {item.size}
+                            </span>
+                            <span className={`font-bold px-1.5 py-0.5 rounded border ${
+                              isLowStock
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-slate-50 text-slate-600 border-slate-200'
+                            }`}>
+                              Tồn: {item.so_luong}
+                            </span>
+                            {inCart && (
+                              <span className="font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                Trong giỏ: {inCart.so_luong_ban}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* GIÁ BÁN */}
+                        <div className="text-right shrink-0">
+                          <div className="font-extrabold text-[#0B132B] text-xs whitespace-nowrap">
+                            {Number(item.gia_ban).toLocaleString('vi-VN')} đ
+                          </div>
+                          <span className="text-[10px] font-bold text-[#2563EB]">+ Thêm</span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                  {filteredInventory.length === 0 && (
+                    <div className="p-6 text-center space-y-1">
+                      <div className="text-xs font-bold text-slate-500">Không tìm thấy áo phù hợp</div>
+                      <div className="text-[11px] text-slate-400">Thử gõ ngắn hơn (vd: &quot;barca xl&quot;, &quot;argentina&quot;) hoặc chọn lại &quot;Tất cả&quot; size.</div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -562,8 +876,25 @@ export default function SalesPage() {
                   {cart.map(c => (
                     <tr key={c.inventory_id} className="hover:bg-slate-50 transition-colors">
                       <td className="p-3 font-medium text-[#0B132B]">
-                        <div className="font-bold">{c.ten_ao}</div>
-                        <span className="inline-block mt-0.5 text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">Size: {c.size}</span>
+                        <div className="flex items-center gap-2.5">
+                          {c.hinh_anh ? (
+                            <img
+                              src={c.hinh_anh}
+                              alt={c.ten_ao}
+                              onClick={() => setPreviewImage({ url: c.hinh_anh, title: `${c.ten_ao} — Size ${c.size}` })}
+                              className="w-10 h-10 object-cover rounded-lg border border-[#CBD5E1] shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                              title="Bấm để phóng to ảnh"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-slate-100 border border-[#CBD5E1] flex items-center justify-center text-slate-400 shrink-0">
+                              <ImageIcon size={15} />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="font-bold leading-snug">{c.ten_ao}</div>
+                            <span className="inline-block mt-0.5 text-[10px] text-[#2563EB] font-bold bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">Size: {c.size}</span>
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3 text-center">
                         <input 
@@ -750,10 +1081,26 @@ export default function SalesPage() {
                           {order.van_chuyen}
                         </span>
                       </td>
-                      <td className="p-4 text-xs space-y-1">
+                      <td className="p-4 text-xs space-y-1.5">
                         {order.items.map((i: any, idx: number) => (
-                          <div key={idx} className="text-[#0B132B]">
-                            • <b>{i.inventory?.ten_ao}</b> <span className="text-[#2563EB] font-bold">(Size {i.inventory?.size})</span> x{i.so_luong_ban} ({Number(i.gia_ban).toLocaleString('vi-VN')}đ)
+                          <div key={idx} className="flex items-center gap-2 text-[#0B132B]">
+                            {i.inventory?.hinh_anh ? (
+                              <img
+                                src={i.inventory.hinh_anh}
+                                alt={i.inventory?.ten_ao || 'SKU'}
+                                loading="lazy"
+                                onClick={() => setPreviewImage({ url: i.inventory.hinh_anh, title: `${i.inventory?.ten_ao} — Size ${i.inventory?.size || 'N/A'}` })}
+                                className="w-9 h-9 object-cover rounded-lg border border-[#CBD5E1] shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                                title="Bấm để phóng to ảnh"
+                              />
+                            ) : (
+                              <div className="w-9 h-9 rounded-lg bg-slate-100 border border-[#CBD5E1] flex items-center justify-center text-slate-400 shrink-0">
+                                <ImageIcon size={14} />
+                              </div>
+                            )}
+                            <div>
+                              <b>{i.inventory?.ten_ao}</b> <span className="text-[#2563EB] font-bold">(Size {i.inventory?.size})</span> x{i.so_luong_ban} ({Number(i.gia_ban).toLocaleString('vi-VN')}đ)
+                            </div>
                           </div>
                         ))}
                         {order.khuyen_mai > 0 && <span className="text-red-500 font-bold block">Giảm giá: -{order.khuyen_mai}%</span>}
